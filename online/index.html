@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><link rel="icon" href="data:,">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#091f20">
 <title>雀研堂 ｜ LINE 好友桌</title>
@@ -3521,7 +3521,7 @@ function moveRoom(r,user,x,now=Date.now(),rng=Math.random){
    if(idx<0)throw Error('本桌已滿')
    if(user.coins<r.opt.base)throw Error('雀幣不足一底，可回單機練習')
    r.people[idx]=seatUser(user)
-   if(g)g.scores[idx]=0
+   if(g){g.scores[idx]=0;r.people[idx].joinedAfter=g.number}
  }else{
    if(i<0)throw Error('尚未入座')
    if(x.op==='leave'){
@@ -3555,7 +3555,7 @@ function roomView(r,uid,now=Date.now()){
  const rotate=a=>a.slice(i).concat(a.slice(0,i))
  const rel=n=>n==null||n<0?n:(n+4-i)%4
  out.names=rotate(r.people.map(p=>p&&!p.left?p.nick:null))
- if(!g)return out
+ if(!g||r.people[i].joinedAfter===g.number)return out
  const v=view(g,i,g.result||r.picks[i]?[]:choices(g,i))
  v.me=0;v.players=rotate(v.players);v.scores=rotate(v.scores);v.dealer=rel(v.dealer);v.turn=rel(v.turn)
  if(v.last)v.last.i=rel(v.last.i)
@@ -3672,6 +3672,7 @@ function guestPeer(code,profile,room,receive,failure){
  }
  function attach(c){
    if(!host||clients.size>=16){c.close();return}
+   setTimeout(()=>{if(!clients.has(c)&&c.open)c.close()},12000)
    let stamp=0,count=0
    c.on('data',s=>{
      try{
@@ -3703,7 +3704,7 @@ function guestPeer(code,profile,room,receive,failure){
  function connect(){
    if(stopped)return
    const old=peer
-   peer=null;remote=null;old?.destroy()
+   peer=null;remote=null;last=0;old?.destroy()
    const p=peer=new Peer(host?peerId:undefined,{secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}})
    clearTimeout(watchdog)
    watchdog=setTimeout(()=>{if(peer===p)retry()},14000)
@@ -4367,20 +4368,20 @@ function launchOnline(){
  const cloud=()=>user!==guest
  const cache=()=>localStorage.setItem(key,JSON.stringify(guest))
  const codeOf=()=>location.hash.slice(1).toUpperCase()
- const valid=s=>/^[2-9A-HJ-NP-Z]{12}$/.test(s)
+ const valid=s=>/^[TZ][2-9A-HJ-NP-Z]{11}$/.test(s)
  const url=()=>entry+'#'+table.code
  const single='<a class="single" href="../">單機練習</a>'
  
- const home=()=>{if(table?.host)sessionStorage.removeItem('qt.table');window.history.replaceState(null,'',entry);location.reload()}
+ const home=()=>{if(table?.host&&!cloud())sessionStorage.removeItem('qt.table');window.history.replaceState(null,'',entry);location.reload()}
  const status=msg=>{problem=msg;if($('netMsg'))$('netMsg').textContent=msg}
  const btn=(op,txt,cls='major',off=false)=>button(op,txt,cls+' wide',off?'disabled':'')
  function failed(msg,fatal=false){
    busy=false;requesting=false
    status(msg);note(msg)
    if(fatal||msg==='牌主已關桌'){
-     if(!table?.host){wire?.stop();wire=null}
-     if(!table?.host){
-       table=null;v=null;dismiss();showLobby()
+     if(!table?.host||cloud()){wire?.stop();wire=null;generation++}
+     if(!table?.host||cloud()){
+       table=null;v=null;drawer=false;dismiss();showLobby()
      }else showLobby()
    }else if(active())refresh()
  }
@@ -4420,10 +4421,11 @@ function launchOnline(){
    sessionStorage.setItem('qt.login',result.token)
    const code=sessionStorage.getItem('qt.redirect')
    sessionStorage.removeItem('qt.redirect')
-   location.replace(entry+(valid(code)?'#'+code:''))
+   window.history.replaceState(null,'',entry+(valid(code)?'#'+code:''));location.reload()
  }
  function setURL(code){window.history.replaceState(null,'',entry+'#'+code)}
  function connect(code,room=null){
+   if(code.startsWith('Z')&&!CONFIG.api)throw Error('尚未開放雲端桌')
    wire?.stop();preview=code;setURL(code);ready=false;problem=''
    const id=++generation
    if(CONFIG.api&&code.startsWith('Z'))wire=serverRoom(code)
@@ -4437,9 +4439,9 @@ function launchOnline(){
    if(was||!z.host||cloud())ready=true
    table=z;problem='';expireAt=Date.now()+z.wait
    if(z.member){user.coins=z.coins;if(!cloud())cache()}
-   if(same&&!busy&&!requesting&&active())return
+   if(same&&!busy&&!requesting&&(active()||cloud()||!z.host))return
    busy=false;requesting=false
-   if(!active()){v=null;dismiss();showLobby();return}
+   if(!active()){v=null;drawer=false;dismiss();showLobby();return}
    document.body.classList.remove('foyer')
    const change=!v||was.seq!==z.seq||v.legal.length!==z.v.legal.length
    v=z.v
@@ -4456,7 +4458,7 @@ function launchOnline(){
    $('nav').innerHTML=single
    const logged=cloud(),stamped=user.day===(user.today||twDay(Date.now()))
    const account='<section class="account"><div><small>'+(logged?'LINE 會員':'本機訪客')+' · '+esc(user.nick)+'</small><strong>'+fmt(user.coins)+' <small>雀幣</small></strong></div>'+
-     (table?.member?'':button('checkin',stamped?'✓ 已打卡':'打卡 +150','gold',stamped?'disabled':''))+'</section>'
+     (preview?'':button('checkin',stamped?'✓ 已打卡':'打卡 +150','gold',stamped?'disabled':''))+'</section>'
    let content=''
    if(table){
      const t=table,o=t.opt,canJoin=!t.playing&&!t.done&&t.count<4
@@ -4476,7 +4478,7 @@ function launchOnline(){
    }else if(preview){
      content='<h2>'+(problem?'連線提醒':'正在查看桌況…')+'</h2><p>桌號　'+preview+'</p>'+btn('reconnect','重新連線','soft')+btn('home','回大廳','link')
    }else{
-     const saved=get(sessionStorage,'qt.table')
+     const saved=logged?user.room:get(sessionStorage,'qt.table')
      content='<div class="between"><h2>開一桌</h2><small>1 至 4 人</small></div><p>一人就能開打，空位由電腦補齊。</p>'+
        (!logged?'<label>暱稱<input id="nick" value="'+esc(guest.nick)+'" maxlength="10"></label>':'')+
        '<div class="rates"><label><input type="radio" name="rate" value="50" checked><span>輕鬆桌<b>50 / 20</b></span></label><label><input type="radio" name="rate" value="300"><span>挑戰桌<b>300 / 100</b></span></label></div>'+
@@ -4504,7 +4506,7 @@ function launchOnline(){
  async function perform(op){
    switch(op){
    case 'line':return line()
-   case 'logout':sessionStorage.removeItem('qt.login');return home()
+   case 'logout':sessionStorage.removeItem('qt.login');sessionStorage.removeItem('qt.redirect');return home()
    case 'create':{
      const opt={base:Number(document.querySelector('[name=rate]:checked').value),limit:+$('hands').value,seconds:+$('seconds').value,coach:$('ai').checked}
      if(user.coins<opt.base)throw Error('雀幣不足一底，可先打卡或單機練習')
@@ -4517,7 +4519,7 @@ function launchOnline(){
      if(cloud())user=await api('stamp')
      else{const fresh=get(localStorage,key);if(fresh)Object.assign(guest,fresh);stamp(guest,Date.now());cache()}
      showLobby();return note('今日已打卡 · 餘額 '+fmt(user.coins))
-   case 'resumeRoom':{const t=get(sessionStorage,'qt.table');return connect(t.code,t)}
+   case 'resumeRoom':{if(cloud())return connect(user.room);const t=get(sessionStorage,'qt.table');return connect(t.code,t)}
    case 'reconnect':return location.reload()
    case 'lookup':{
      const code=$('lookup').value.split('#').at(-1).trim().toUpperCase()
@@ -4530,8 +4532,8 @@ function launchOnline(){
    case 'home':return home()
    case 'leave':return openDialog('確定離桌？','<p>'+(!cloud()&&table.host?'牌主關桌會結束所有人的連線。':'中途離桌由電腦接手。')+'</p>'+btn('close','回牌桌')+btn('exit','確定離開','soft'))
    case 'exit':
-     if(table.host)sessionStorage.removeItem('qt.table')
-     if(wire&&(!table.host||cloud())){await wire.send({op:'leave'});await delay(150)}
+     if(table.host&&!cloud())sessionStorage.removeItem('qt.table')
+     if(wire&&(!table.host||cloud())){try{await wire.send({op:'leave'});await delay(150)}catch{if(cloud())throw Error('離桌失敗，請重試')}}
      wire?.stop();return home()
    case 'invite':return invite()
    case 'copy':
@@ -4562,10 +4564,11 @@ function launchOnline(){
  }
  setInterval(()=>{if($('countdown')&&table?.playing)$('countdown').textContent=time()},300)
  Object.assign(prefs,get(localStorage,'qt.prefs')||{})
+ window.addEventListener('hashchange',()=>location.reload())
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement===$('lookup'))handle('lookup')})
  async function begin(){
    cache()
-   if(CONFIG.api&&CONFIG.liff&&new URLSearchParams(location.search).has('login'))return line()
+   if(CONFIG.api&&CONFIG.liff&&(new URLSearchParams(location.search).has('login')||new URLSearchParams(location.search).has('liff.state')))return line()
    const code=codeOf(),saved=get(sessionStorage,'qt.table')
    if(CONFIG.api&&session()&&(!valid(code)||code.startsWith('Z'))){
      try{user=await api('me')}catch{sessionStorage.removeItem('qt.login')}
