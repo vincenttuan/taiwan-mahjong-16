@@ -651,6 +651,51 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 .handSpread~.pubTiles:before{content:"海底";align-self:center;color:#b7dacb;font-size:16px;margin-right:5px}
 @media(max-width:440px){.handSwitch{font-size:17px;padding:10px;gap:6px}.handSwitch b{font-size:14px}.handNotice{font-size:17px}}
 @media(min-width:970px){#school>.handSwitch{width:min(420px,100%);margin-left:auto}}
+.classPet{display:inline-flex;align-items:center;flex:none;vertical-align:middle;width:35px;height:35px;line-height:1}
+.classPet svg{display:block;width:100%;height:100%}
+.entryClass.studentEntry{margin:clamp(20px,4vh,56px) auto;grid-template-columns:.92fr 1.08fr}
+.studentEntry .lessonCard{padding:26px 32px}
+.entryClass.studentEntry .lessonCard label{gap:6px;margin:12px 0}
+.studentEntry label small,.petBox small{font-weight:500;color:#506e62;font-size:16px}
+.petBox{border:0;padding:0;margin:12px 0 0;min-width:0}
+.petBox legend{font-weight:bold;font-size:19px;padding:0;margin-bottom:6px}
+.petList{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.petOption{padding:3px;border:3px solid transparent;border-radius:18px;position:relative;aspect-ratio:1;background:#e6eee4}
+.petOption .classPet{width:100%;height:auto}
+.petOption[aria-pressed=true]{background:#d3f3d8;border-color:#146654}
+.petOption[aria-pressed=true]::after{content:"✓";position:absolute;right:-3px;bottom:-3px;width:24px;line-height:24px;border-radius:50%;color:white;font-weight:bold;background:#146654;font-size:17px}
+.petOption:hover{background:#cee4d6}
+.entryError:not(:empty){font-size:17px;font-weight:700;color:#a53527;margin-top:8px}
+.studentEntry #gsi{display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
+.studentEntry .wide{margin:0}
+.entryClass.studentEntry .lessonCard .dim{font-size:16px;margin:10px 0 0}
+.classRow .petListIcon{width:38px;height:38px;overflow:visible}
+.classRow .petListIcon+span{flex:1}
+.petWelcome{display:flex;width:92px;height:92px;margin:18px auto 0}
+.riverView .classPet,#content h2 .classPet{margin-right:6px}
+.drawWind .classPet{display:flex;margin:0 auto 4px}
+.tableIcon{width:36px;height:36px}
+.stripLabel .tableIcon{height:1.35em;width:1.35em;margin-right:4px}
+.role .tableIcon{height:29px;width:29px}
+@media(max-width:970px){
+ .entryClass.studentEntry{grid-template-columns:1fr;max-width:470px;gap:12px;margin:14px auto}
+ .studentEntry .heroClass p,.studentEntry .eyeline{display:none}
+ .studentEntry .lessonCard{padding:18px 21px}
+ .studentEntry .heroClass h2{font-size:32px}
+ .studentEntry .windTiles{margin:1px 5px 6px 0;--w:23px;float:right}
+ .studentEntry .lessonCard h2{font-size:25px}
+ .entryClass.studentEntry .lessonCard label{margin:9px 0}
+ .studentEntry .wide{min-height:47px}
+ .studentEntry .petOption{padding:2px;border-radius:14px}
+ .classRow{gap:7px;padding:10px 8px}
+}
+@media(max-width:720px){
+ .me .tableIcon{display:none}
+ .riverView .classPet{width:26px;height:26px}
+ .seatChips .classPet{width:26px;height:26px}
+ .seatChips>div{gap:5px;padding:7px}
+}
+@media(max-width:370px){.petList{gap:3px}.studentEntry .lessonCard{padding:14px}.studentEntry .petOption{padding:0}.stripLabel .tableIcon{width:1.1em;height:1.1em}}
 </style>
 </head>
 <body class="learning">
@@ -3591,6 +3636,61 @@ function roomView(r,uid,now=Date.now()){
  return out
 }
 
+// Only a fixed icon key is exchanged. The illustrations are rendered locally.
+const classPets=[
+ ['panda','熊貓','9adcca'],['cat','橘貓','ffcb96'],['frog','青蛙','adddff'],['fox','狐狸','ffb6ab'],['rabbit','白兔','e1c0fa'],
+ ['penguin','企鵝','a9e1f2'],['dog','柴犬','fee09d'],['owl','貓頭鷹','c6c3ff'],['duck','小鴨','afe3c2'],['bear','小熊','ffc0d1']
+]
+function classPet(key,extra=''){
+ const pet=classPets.find(([k])=>k===key)
+ if(!pet)return ''
+ const [,label,bg]=pet,ink='#29353b',milk='#fff9e9',orange='#ff9e40',pink='#f89194'
+ const oval=(x,y,w,h,c,r=0)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+c+'" transform="rotate('+r+' '+x+' '+y+')"/>'
+ const path=(d,c,stroke='none',w=3)=>'<path d="'+d+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'
+ const pair=draw=>draw+'<g transform="translate(100 0) scale(-1 1)">'+draw+'</g>'
+ const head=(color,top=22)=>path('M12 60 Q12 '+top+' 50 '+top+' Q88 '+top+' 88 60 C88 97 12 97 12 60Z',color,ink,3.4)
+ const ear=(c,d)=>pair(oval(25,29,14,15,ink)+oval(25,29,11,12,c)+oval(25,29,6,7,d))
+ const eye=(x=34,y=53,w=5)=>oval(x,y,w,w+1.8,ink)+oval(x-1.2,y-2,w*.38,w*.38,'white')
+ const eyes=pair(eye()),blush=pair(oval(26,65,6,3.3,pink))
+ const nose=path('M44 60 Q50 57 56 60 Q56 64 50 66 Q44 64 44 60',ink)
+ const grin=path('M41 68 Q45 74 50 67 Q55 74 59 68','none',ink)
+ const beak=path('M40 58 L50 53 L60 58 L50 67Z',orange,ink,2.5)
+ const tuft=path('M38 29Q25 10 44 18Q53 3 56 19Q72 12 61 29',orange,ink)
+ let icon
+ switch(key){
+ case 'panda':
+   icon=pair(oval(24,29,15,15,ink))+head(milk)+pair(oval(33,53,12,14,ink,30)+oval(35,51,3.8,4,milk))+blush+nose+grin+
+    path('M49 27Q57 6 76 14Q64 28 49 27','#50a779',ink,2.4);break
+ case 'cat':
+   icon=pair(path('M16 49 Q9 21 16 12 Q29 13 41 30',orange,ink)+path('M21 35 L19 20 L32 30',pink))+head(orange)+
+    pair(path('M37 26L42 35 M18 58L27 60','none','#b35d29',4))+oval(50,67,19,12,milk)+eye()+path('M60 54Q66 47 72 54','none',ink,4)+nose+grin+pair(path('M27 66L9 63 M26 71L12 75','none',ink,2.5));break
+ case 'frog':
+   icon=head('#8bc957',32)+pair(oval(31,36,18,19,ink)+oval(31,36,15,16,'#8bc957')+oval(32,36,11,12,milk)+eye(33,36))+blush+
+    path('M33 60Q50 87 67 60 Q50 64 33 60',pink,ink,3);break
+ case 'fox':
+   icon=pair(path('M18 49L10 10Q30 14 43 32',ink,ink)+path('M21 40L16 21L34 31',pink))+head('#ef773b')+
+    path('M14 54Q32 51 50 70 Q68 51 86 54 Q92 86 50 87 Q9 86 14 54',milk)+pair(eye(35,50))+oval(50,65,8,5.5,ink)+path('M44 74Q50 79 56 74','none',ink,2.5);break
+ case 'rabbit':
+   icon=pair(oval(32,29,12,26,ink,-14)+oval(32,29,9,23,milk,-14)+oval(32,28,4,17,pink,-14))+head(milk,33)+pair(eye(34,57))+pair(oval(26,68,6,4,pink))+grin+oval(50,63,5,3,pink);break
+ case 'penguin':
+   icon=head(ink,13)+pair(oval(38,57,21,27,milk)+eye(35,49))+blush+beak+path('M26 17L47 22L31 33Z M67 16L52 22L68 30Z','#ef5443',ink,2.5)+oval(50,23,6,6,'#d63932');break
+ case 'dog':
+   icon=pair(path('M17 48 Q10 23 22 10 Q36 12 43 37','#d89245',ink)+path('M24 32L23 18L34 29',milk))+head('#e5a04e')+
+    path('M14 56 Q30 69 40 57 Q50 48 60 57 Q70 69 86 56 C90 97 10 97 14 56',milk)+pair(oval(34,40,6,3,milk,-14)+eye(34,51))+
+    path('M44 68Q50 88 56 68Z',pink,ink,2)+nose+grin;break
+ case 'owl':
+   icon=pair(path('M19 47L12 12L45 29','#82596b',ink))+head('#94687d')+
+    pair(oval(33,50,20,21,milk)+oval(33,50,13,14,'#ffcb55')+eye(34,49,8))+beak+path('M40 74L44 77L48 74 M52 74L56 77L60 74','none',milk);break
+ case 'duck':
+   icon=tuft+head('#ffd951')+pair(eye(33,48))+blush+oval(50,64,18,10,ink)+oval(50,64,15.5,7.5,orange)+path('M39 64 Q50 67 61 64','none',ink,2);break
+ case 'bear':
+   icon=ear('#ae714d','#f6ae8d')+head('#b67b53')+eyes+oval(50,65,17,14,'#f8d59f')+nose+grin+blush+
+    path('M35 23 L30 9 L44 15 L50 5 L57 15 L70 9 L65 23Z','#ffcf4e',ink,2.7);break
+ }
+ return '<span class="classPet '+extra+'" data-pet="'+key+'" role="img" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#'+bg+'"/>'+icon+'</svg></span>'
+}
+
+
 
 
 
@@ -3602,7 +3702,13 @@ function makeClass(code,title,now=Date.now()){
 function classText(s){
  return typeof s==='string'?s.replace(/[^a-zA-Z0-9\u3400-\u9fff _-]/g,'').trim().slice(0,16):''
 }
-function enroll(l,id,nick,now=Date.now()){
+function anonymousAlias(raw){
+ const s=typeof raw==='string'?raw.trim():''
+ return s.length>0&&s.length<=10&&classText(s)===s?s:''
+}
+function validPet(key){return classPets.some(([id])=>id===key)}
+function enroll(l,id,nick,now=Date.now(),pet=null){
+ if(pet!==null&&(!validPet(pet)||!anonymousAlias(nick)))throw Error('請輸入別名並選擇頭像')
  if(l.phase==='closed'||l.until<=now)throw Error('這堂課已結束')
  let u=l.members.find(p=>p.id===id)
  if(!u){
@@ -3612,6 +3718,11 @@ function enroll(l,id,nick,now=Date.now()){
    if(!title)throw Error('請輸入姓名或座號')
    u={id,n:l.members.length+1,nick:title,role:'wait',hands:0,joined:now,version:0,ack:0}
    l.members.push(u)
+ }
+ if(pet!==null){
+   u.nick=anonymousAlias(nick);u.pet=pet
+   const seat=l.room?.people.find(p=>p?.uid===u.n)
+   if(seat)seat.nick=u.nick
  }
  u.online=true;l.rev++
  return u
@@ -3727,7 +3838,7 @@ function publicBoard(l){
   result:g.result?{draw:!!g.result.draw,seat:g.result.seat,from:g.result.from,tai:g.result.tai,delta:g.result.delta}:null}
 }
 function lessonFrame(l,u,now=Date.now()){
- const f={code:l.code,title:l.title,phase:l.phase,handNo:l.handNo,rev:l.rev,role:u.role,n:u.n,nick:u.nick,version:u.version}
+ const f={code:l.code,title:l.title,phase:l.phase,handNo:l.handNo,rev:l.rev,role:u.role,n:u.n,nick:u.nick,pet:u.pet,version:u.version}
  if(u.role==='wait'||l.phase==='closed')return f
  f.opt=l.opt
  f.ms=Math.max(0,((l.room?l.room.deadline:l.deadline)||0)-now)
@@ -3735,6 +3846,7 @@ function lessonFrame(l,u,now=Date.now()){
    f.picks=l.draw.picks.map(n=>n===null?'free':n===u.n?'mine':'taken')
    if(l.phase!=='draw'){
      f.names=l.draw.order.map(n=>studentAt(l,n)?.nick||'電腦')
+     f.pets=l.draw.order.map(n=>studentAt(l,n)?.pet||null)
      f.seat=l.draw.order.indexOf(u.n)
      if(l.phase==='reveal')f.faces=l.draw.faces
    }
@@ -3757,7 +3869,7 @@ function lessonFrame(l,u,now=Date.now()){
 function teacherFrame(l,now=Date.now()){
  const f=lessonFrame(l,{n:-1,role:'teacher'},now)
  f.locked=l.locked
- f.list=l.members.map(({n,nick,profile,role,online,joined,hands,version,ack})=>({n,nick,profile,role,online,joined,hands,confirmed:version===ack}))
+ f.list=l.members.map(({n,nick,profile,pet,role,online,joined,hands,version,ack})=>({n,nick,profile,pet,role,online,joined,hands,confirmed:version===ack}))
  return f
 }
 
@@ -3778,8 +3890,8 @@ function classroomService(l,teacher,rng,save=()=>{},now=Date.now){
    }
  }
  function tick(){if(lessonTick(l,now(),rng))broadcast()}
- function connect(id,nick,c){
-   const u=enroll(l,id,nick,now())
+ function connect(id,nick,c,pet=null){
+   const u=enroll(l,id,nick,now(),pet)
    const prev=links.get(id)
    if(prev&&prev!==c){prev.send({replaced:true});prev.close()}
    links.set(id,c)
@@ -3915,8 +4027,9 @@ async function schoolFirebase(){
  }
  await authSDK.setPersistence(auth,authSDK.browserSessionPersistence)
  await auth.authStateReady()
- return {dbSDK,db,auth,login:async()=>{
-   if(auth.currentUser)return auth.currentUser
+ return {dbSDK,db,auth,login:async(anonymous=false)=>{
+   if(auth.currentUser&&auth.currentUser.isAnonymous===anonymous)return auth.currentUser
+   if(anonymous)return (await authSDK.signInAnonymously(auth)).user
    const provider=new authSDK.GoogleAuthProvider()
    provider.setCustomParameters({prompt:'select_account'})
    return (await authSDK.signInWithPopup(auth,provider)).user
@@ -3963,7 +4076,7 @@ async function firebaseHost(api,title,show,notice){
  },rollClass,schedule)
  function register(snap){
    if(stopped)return
-   const uid=snap.key,{sid,nick,profile}=snap.val()
+   const uid=snap.key,{sid,nick,profile,avatar}=snap.val()
    if(clients.get(uid)?.sid===sid)return
    clients.get(uid)?.channel.drop()
    clients.delete(uid)
@@ -3973,7 +4086,7 @@ async function firebaseHost(api,title,show,notice){
      schedule()
    },close(){}}
    try{
-     const channel=room.connect(uid,classText(nick)||classText(profile)||'同學',c)
+     const channel=room.connect(uid,avatar?nick:classText(nick)||classText(profile)||'同學',c,avatar??null)
      const u=l.members.find(p=>p.id===uid)
      u.profile=classText(profile);changes['admitted/'+uid]=true
      clients.set(uid,{sid,channel})
@@ -4009,14 +4122,16 @@ async function firebaseHost(api,title,show,notice){
  wake();document.addEventListener('visibilitychange',wake)
  return {send(x){if(stopped||!connected)throw Error('等待主控台連線');room.control(x)},stop:dispose}
 }
-async function firebaseStudent(api,code,nick,show,notice){
+async function firebaseStudent(api,code,nick,show,notice,pet=null){
  const {auth,db,dbSDK:{ref,set,get,onValue,onDisconnect,remove}}=api
  const uid=auth.currentUser.uid,sid=classCode(16),at=k=>ref(db,'lessons/'+code+'/'+k)
  const meta=at('meta'),online=at('online/'+uid),mine=at('views/'+uid),req=at('requests/'+uid)
  const info=(await get(meta)).val()
  if(!info||info.until<Date.now())throw Error('找不到這堂課，請核對課號')
  const token=await auth.currentUser.getIdTokenResult()
- const profile=token.claims.name||'同學'
+ const anonymous=auth.currentUser.isAnonymous
+ if(anonymous&&(!anonymousAlias(nick)||!validPet(pet)))throw Error('請輸入別名並選擇頭像')
+ const registration=anonymous?{sid,nick,profile:'匿名',avatar:pet}:{sid,nick,profile:token.claims.name||'同學'}
  let stopped=false,ready=false,owned=false,disconnect,loading=false,watch
  const off=[]
  function stop(){
@@ -4032,7 +4147,7 @@ async function firebaseStudent(api,code,nick,show,notice){
    try{
      disconnect=onDisconnect(online);await disconnect.remove()
      if(stopped)return
-     await set(online,{sid,nick,profile})
+     await set(online,registration)
      if(stopped)return
      owned=true
      if(!ready)notice('報到已送出，等待主控台回應…')
@@ -4074,6 +4189,7 @@ function launchOnline(){
  const read=k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}}
  const restored=read(classCache)
  let frame,wire,deadline=0,selected=new Set(),mode='choose',filter='all',query='',rotation=0,projecting=false
+ let chosenPet=null
  let opts={base:50,seconds:45,coach:true},sent=false,focusSeat=-1
  const isHost=()=>frame?.role==='teacher'
  const entryBtn=(op,label,style='gold',off=false)=>button('edu-'+op,label,style,off?'disabled':'')
@@ -4119,52 +4235,83 @@ function launchOnline(){
  function home(){
    wire?.stop();window.history.replaceState(null,'',inTeacher?teacherURL:root);location.reload()
  }
+ function studentIcons(){
+   return '<fieldset class="petBox"><legend>選擇頭像 <small id="petName">匿名必選</small></legend><div class="petList">'+
+     classPets.map(([id,label],i)=>button('edu-pet:'+i,classPet(id),'petOption','aria-label="'+label+'" aria-pressed="'+(chosenPet===id)+'"')).join('')+
+     '</div></fieldset><div class="entryError" id="entryError" role="alert"></div>'
+ }
  function showEntry(){
    const title=inTeacher?'老師主控台':'學生報到'
    const fields=inTeacher?'<label>課堂名稱<input id="lessonTitle" maxlength="16" value="台灣十六張實戰課"></label>':
-    '<label>課堂代碼<input id="classCode" maxlength="8" autocapitalize="characters" placeholder="老師提供的 8 碼" value="'+(checkCode(landingCode)?landingCode:'')+'"></label><label>姓名或座號<input id="classNick" maxlength="10" placeholder="可填座號，留空用 Google 名稱" autocomplete="off"></label>'
+    '<label>課堂代碼<input id="classCode" maxlength="8" autocapitalize="characters" placeholder="老師提供的 8 碼" value="'+(checkCode(landingCode)?landingCode:'')+'"></label><label><span>別名 <small>'+(cloud?'匿名必填':'必填')+'</small></span><input id="classNick" maxlength="10" placeholder="例如 小熊、08 小林" autocomplete="off"></label>'+(cloud?studentIcons():'')
    const guest=inTeacher?'建立測試教室':'報到，等待老師分桌'
    const hero='<div class="heroClass"><div class="windTiles">'+[108,112,116,120].map(n=>tile(n)).join('')+'</div>'+headline('台灣十六張　／　課堂版','麻將教室')+'<p>'+(inTeacher?'一桌四席，最多 30 位同學。<br>點名上桌，其他同學可一起觀戰。':'跟著老師抓位、出牌。<br>輪到觀戰時，練習從海底看牌路。')+'</p></div>'
-   put('<div class="entryClass">'+hero+'<section class="lessonCard"><h2>'+title+'</h2>'+fields+
+   put('<div class="entryClass'+(!inTeacher&&cloud?' studentEntry':'')+'">'+hero+'<section class="lessonCard"><h2>'+title+'</h2>'+fields+
    (inTeacher&&!cloud&&restored?big('resume','回到 '+esc(restored.title),'soft'):'')+
    (cloud?'<div id="gsi">準備 Google 登入…</div>':big(inTeacher?'create':'join',guest))+
-   '<p class="dim">'+(cloud?(inTeacher?'請使用老師帳號登入，課堂中請保持本頁開啟。':'老師可查看 Google 名稱。課堂僅用練習分，與雀幣分開。'):inTeacher?'訪客測試 · 請讓主控台保持開啟。這間教室由此裝置主持。':'訪客測試 · 請使用老師能辨認的名字。')+'</p></section></div>',
+   '<p class="dim">'+(cloud?(inTeacher?'請使用老師帳號登入，課堂中請保持本頁開啟。':'匿名只顯示別名與頭像。使用 Google 登入時，老師可查看 Google 名稱。'):inTeacher?'訪客測試 · 請讓主控台保持開啟。這間教室由此裝置主持。':'訪客測試 · 請使用老師能辨認的名字。')+'</p></section></div>',
    '<a href="../">單機練習</a><a href="'+(inTeacher?root:teacherURL)+'">'+(inTeacher?'學生報到':'老師入口')+'</a>')
    if(cloud){
      const drawLogin=()=>{
        if(!$('gsi'))return
-       const user=api.auth.currentUser
-       $('gsi').innerHTML=(user?'<small>已登入 · '+esc(user.displayName||'Google')+'</small>':'')+
-        big('google',user?(inTeacher?'開啟主控台':'進入教室'):'使用 Google 登入','gold')+(user?big('logout','切換帳號','soft'):'')
+       const user=api.auth.currentUser?.isAnonymous?null:api.auth.currentUser
+       $('gsi').innerHTML=(!inTeacher?big('anon','匿名登入'):'')+
+        (user?'<small>已登入 · '+esc(user.displayName||'Google')+'</small>':'')+
+        big('google',user?(inTeacher?'開啟主控台':'用 Google 帳號進入教室'):'使用 Google 登入',inTeacher?'gold':'soft')+(user?big('logout','切換帳號','link'):'')
      }
      if(api)drawLogin()
      else schoolFirebase().then(s=>{
        api=s;drawLogin()
-       if(api.auth.currentUser&&((inTeacher&&location.search==='?teacher=live')||(!inTeacher&&checkCode(landingCode)&&read('qt.school.entered.'+landingCode))))signInClass()
+       const user=api.auth.currentUser,resume=read('qt.school.entered.'+landingCode)
+       if(inTeacher&&location.search==='?teacher=live'&&user&&!user.isAnonymous)signInClass()
+       if(!inTeacher&&checkCode(landingCode)&&user&&resume?.uid===user.uid)signInClass(user.isAnonymous,resume)
      }).catch(()=>notice('Google 登入服務載入失敗，請以 Chrome 或 Safari 重新開啟'))
    }
  }
- async function signInClass(){
+ function pickIcon(i){
+   if(inTeacher||!$('petName')||!classPets[i])return
+   const [id,label]=classPets[i]
+   chosenPet=id
+   $('petName').textContent='已選 '+label
+   $('entryError').textContent=''
+   document.querySelectorAll('.petOption').forEach((el,j)=>el.setAttribute('aria-pressed',String(j===i)))
+ }
+ async function signInClass(anonymous=false,resume=null){
    if(authBusy||!api)return
    const code=inTeacher?'':$('classCode').value.trim().toUpperCase()
-   if(!inTeacher&&!checkCode(code))return note('請輸入正確的 8 碼課堂代碼')
-   const title=inTeacher?$('lessonTitle').value:'',nick=inTeacher?'':classText($('classNick').value)
+   if(anonymous&&inTeacher)return
+   const title=inTeacher?$('lessonTitle').value:''
+   const raw=inTeacher?'':resume?.nick??$('classNick').value
+   const nick=anonymous?anonymousAlias(raw):classText(raw)
+   const pet=anonymous?(resume?.pet??chosenPet):null
+   const reject=(msg,id)=>{
+     $('entryError').textContent=msg
+     $(id)?.focus()
+   }
+   if(!inTeacher){
+     $('entryError').textContent=''
+     if(!checkCode(code))return reject('請輸入正確的 8 碼課堂代碼','classCode')
+     if(anonymous&&!nick)return reject(raw.trim()?'請用 1 至 10 個中英文字、數字、空格、底線或短橫線取別名':'請輸入別名，不能只填空白','classNick')
+     if(anonymous&&!validPet(pet)){reject('請選一個頭像再匿名登入','petName');document.querySelector('.petOption')?.focus();return}
+   }
    authBusy=true
    try{
-     await api.login()
+     const user=await api.login(anonymous)
      connecting()
      if(inTeacher){
        wire=await firebaseHost(api,title,receive,notice)
        window.history.replaceState(null,'',teacherURL+'=live')
      }else{
        window.history.replaceState(null,'',studentLink(code))
-       sessionStorage.setItem('qt.school.entered.'+code,'true')
-       wire=await firebaseStudent(api,code,nick,receive,notice)
+       sessionStorage.setItem('qt.school.entered.'+code,JSON.stringify({uid:user.uid,nick,pet}))
+       wire=await firebaseStudent(api,code,nick,receive,notice,pet)
      }
    }catch(e){
      const msg=e.code==='auth/popup-closed-by-user'?'已取消登入':e.code==='auth/popup-blocked'?'請允許彈出式視窗，或改用 Chrome / Safari':e.message.includes('找不到這堂課')?e.message:inTeacher?'請確認使用指定的老師帳號登入':'登入失敗，請檢查網路後重試'
      if(!inTeacher)sessionStorage.removeItem('qt.school.entered.'+code)
-     showEntry();notice(msg)
+     showEntry()
+     if(!inTeacher){$('classCode').value=code;$('classNick').value=raw;if(validPet(pet))pickIcon(classPets.findIndex(([k])=>k===pet))}
+     notice(msg)
    }finally{authBusy=false}
  }
  function connecting(){
@@ -4215,7 +4362,7 @@ function launchOnline(){
      return
    }
    if(f.role==='wait'){
-     put('<section class="lessonCard centered">'+headline(f.title,'已報到')+'<div class="welcomeName">'+esc(f.nick)+'</div><p>請留在這個畫面，老師分派後會自動進入牌桌。</p><div class="chip">課號　'+f.code+'</div></section>',entryBtn('out','離開','glass'))
+     put('<section class="lessonCard centered">'+headline(f.title,'已報到')+classPet(f.pet,'petWelcome')+'<div class="welcomeName">'+esc(f.nick)+'</div><p>請留在這個畫面，老師分派後會自動進入牌桌。</p><div class="chip">課號　'+f.code+'</div></section>',entryBtn('out','離開','glass'))
    }else if(f.phase==='draw'||f.phase==='reveal')drawPage()
    else if(f.role==='watch')observer()
    else if(f.v){
@@ -4231,7 +4378,7 @@ function launchOnline(){
  function drawPage(){
    const f=frame,done=f.phase==='reveal',mine=f.picks.indexOf('mine'),player=f.role==='seat'
    const text=done?(player?'你坐'+winds[f.seat]+'位':'座位揭曉'):!player?'同學正在抓位':mine>=0?'已選好，等其他同學':'請選一張風牌'
-   const cards=f.picks.map((s,i)=>entryBtn('pick:'+i,(done?tile(108+4*f.faces[i]):'<i class="wallBack">雀</i>')+'<span>'+(done?esc(f.names[f.faces[i]]):s==='mine'?'我的':s==='taken'?'已選':'第 '+(i+1)+' 張')+'</span>','drawWind '+s,!player||done||mine>=0||s!=='free')).join('')
+   const cards=f.picks.map((s,i)=>entryBtn('pick:'+i,(done?tile(108+4*f.faces[i]):'<i class="wallBack">雀</i>')+'<span>'+(done?classPet(f.pets?.[f.faces[i]])+esc(f.names[f.faces[i]]):s==='mine'?'我的':s==='taken'?'已選':'第 '+(i+1)+' 張')+'</span>','drawWind '+s,!player||done||mine>=0||s!=='free')).join('')
    put('<section class="lessonCard centered drawPage">'+headline(f.title+'　·　第 '+f.handNo+' 手',text)+'<div class="drawGrid">'+cards+'</div><p>'+timeTag()+'　'+(done?'東位起莊，準備發牌':'時間到由電腦代抓')+'</p></section>',entryBtn('out','離開','glass'))
  }
  function handSwitch(){
@@ -4266,7 +4413,7 @@ function launchOnline(){
    const rows=filtered.map(p=>{
      const mark=selected.has(p.n)
      const state=!p.online?'離線':!p.confirmed?'分派中':roleNames[p.role]
-     const txt='<i>'+(mark?'✓':String(p.n).padStart(2,'0'))+'</i><span><strong>'+esc(p.nick)+'</strong><small>'+(p.profile&&p.profile!==p.nick?esc(p.profile)+' · ':'')+stampTime(p.joined)+' 報到　'+p.hands+' 手</small></span><b>'+state+'</b>'
+     const txt='<i>'+(mark?'✓':String(p.n).padStart(2,'0'))+'</i>'+classPet(p.pet,'petListIcon')+'<span><strong>'+esc(p.nick)+'</strong><small>'+(p.profile&&p.profile!==p.nick?esc(p.profile)+' · ':'')+stampTime(p.joined)+' 報到　'+p.hands+' 手</small></span><b>'+state+'</b>'
      return entryBtn('person:'+p.n,txt,'classRow '+(mark?'picked':p.online?'role-'+p.role:'offline'),!p.online||mode==='watch'&&p.role==='seat')
    }).join('')
    const old=$('roster').scrollTop
@@ -4275,7 +4422,8 @@ function launchOnline(){
    const count=selected.size
    const active=f.phase!=='lobby'
    const seatList=f.names||Array.from(selected,n=>list.find(p=>p.n===n).nick)
-   const places=Array.from({length:4},(_,i)=>'<div><span>'+(!f.names?i+1:winds[i])+'</span><b>'+esc(seatList[i]||'電腦')+'</b></div>').join('')
+   const pets=f.pets||Array.from(selected,n=>list.find(p=>p.n===n).pet)
+   const places=Array.from({length:4},(_,i)=>'<div><span>'+(!f.names?i+1:winds[i])+'</span>'+classPet(pets[i])+'<b>'+esc(seatList[i]||'電腦')+'</b></div>').join('')
    let panel='<div class="between"><h3>第 1 桌</h3><b class="phase">'+phaseNames[f.phase]+'</b></div>'
    if(active){
      panel+='<p>第 '+f.handNo+' 手 · '+optText()+'　'+(f.phase==='result'?'':timeTag())+'</p>'
@@ -4303,7 +4451,7 @@ function launchOnline(){
    const r=frame.board.result
    return r.draw?'流局':esc(frame.names[r.seat])+(r.seat===r.from?' 自摸':' 胡牌')+' · '+r.tai+' 台'
  }
- function seatTitle(i){return winds[i]+'位　'+esc(frame.names[i])}
+ function seatTitle(i){return classPet(frame.pets?.[i])+winds[i]+'位　'+esc(frame.names[i])}
  function discards(i){
    const b=frame.board
    return b.players[i].river.map(d=>tile(d.id,d.to!=null?'used':d.id===b.last?.id?'latest':'')).join('')
@@ -4335,6 +4483,8 @@ function launchOnline(){
  }
  function operate(op,n){
    switch(op){
+    case 'pet':return pickIcon(n)
+    case 'anon':if(cloud&&!inTeacher)return signInClass(true);return
     case 'google':return signInClass()
     case 'logout':return api.logout().then(()=>{notice('');showEntry()})
     case 'create':case 'join':if(!cloud)return joinClass();return
@@ -4384,7 +4534,8 @@ function launchOnline(){
      try{operate(op,Number(n))}catch(e){note(e.message)}
      return true
    },
-   label:i=>i?(frame.labels[i]?esc(frame.labels[i].slice(0,4)):'PC'):'',
+   avatar:i=>classPet(frame.pets?.[(i+frame.seat)%4],'tableIcon'),
+   label:i=>(narrowTable.matches?multiplayer.avatar(i):'')+(i?(frame.labels[i]?esc(frame.labels[i].slice(0,4)):'PC'):''),
    coach:()=>frame.opt.coach,
    caption:()=>frame.title+' · '+frame.nick+' · '+optText()+' · 課堂練習分',
    rate:optText,end:()=>'<p>本手已結束，請等待老師安排下一手。</p>'+button('close','回牌桌','major wide'),
@@ -4443,7 +4594,7 @@ const speedNames=['慢速','正常','快速']
 const button=(act,txt,style='',attr='')=>'<button type="button" data-do="'+act+'" class="'+style+'" '+attr+'>'+txt+'</button>'
 const ib=(act,key,txt,style='')=>button(act,icon(key)+'<span>'+txt+'</span>',style,'aria-label="'+txt+'" title="'+txt+'"')
 const signed=n=>n>0?'+'+n:String(n)
-const avatar=i=>'<span class="avatar">'+portrait(i)+'</span>'
+const avatar=i=>multiplayer?.avatar?.(i)||'<span class="avatar">'+portrait(i)+'</span>'
 const wind=i=>winds[(i-v.dealer+4)%4]
 const badge=i=>'<span class="wind '+(v.dealer===i?'dealer':'')+'">'+wind(i)+'</span>'
 const tile=(id,cls='')=>'<span class="tile '+cls+'" role="img" aria-label="'+name(id)+'" title="'+name(id)+'">'+face(id)+'</span>'
