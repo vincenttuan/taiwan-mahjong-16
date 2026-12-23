@@ -1852,7 +1852,104 @@ async function boot(){
    await run('start',null,{length:'single',level:'easy'})
  }
 }
-boot()
+// All three game pages share one phone session on this origin.
+const phoneBrowser=()=>navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+function phoneId(){
+ if(!phoneBrowser())return null
+ const key='qt16.browser.v1'
+ let id=localStorage.getItem(key)
+ if(!/^[0-9a-f]{32}$/.test(id||'')){
+   id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
+   localStorage.setItem(key,id)
+ }
+ return id
+}
+function startOneGame(run){
+ let cover
+ function hold(title,message){
+   if(!cover){
+     cover=document.createElement('section')
+     cover.id='phoneGate'
+     cover.style.cssText='position:fixed;inset:0;z-index:100000;background:#103a33;color:#fff9df;padding:23vh 9vw 24px;text-align:center;font-size:19px;line-height:1.65;overflow:auto'
+     for(const child of document.body.children)if(child.tagName!=='SCRIPT')child.inert=true
+     document.body.append(cover)
+   }
+   cover.innerHTML='<div role="status"><b style="font-size:26px;color:#ffdc8c">'+title+'</b><p>'+message+'</p></div>'
+ }
+ if(/\bLine\//i.test(navigator.userAgent)){
+   const url=new URL(location.href)
+   hold('正在開啟外部瀏覽器','會保留原本的連結，請稍候。')
+   if(url.searchParams.get('openExternalBrowser')!=='1'){
+     url.searchParams.set('openExternalBrowser','1')
+     location.replace(url.href)
+   }else{
+     // Some LINE versions ignore the external-browser parameter on old shared links.
+     const android=/Android/i.test(navigator.userAgent)
+     if(android||/iPhone|iPad|iPod/i.test(navigator.userAgent)){
+       const room=url.hash.slice(1)
+       if(/^[2-9A-HJ-NP-Z]{8}$/.test(room))url.searchParams.set('room',room)
+       if(/^[A-Z0-9]{12}$/.test(room))url.searchParams.set('table',room)
+       url.hash=''
+       const link=android?'intent://'+url.host+url.pathname+url.search+'#Intent;scheme='+url.protocol.slice(0,-1)+';package=com.android.chrome;end;':url.href.replace(/^http/,'googlechrome')
+       setTimeout(()=>location.replace(link),120)
+     }
+   }
+   setTimeout(()=>hold('請在外部瀏覽器使用','如果手機阻擋了自動開啟，請從 LINE 選單選擇「以預設瀏覽器開啟」。'),2500)
+   return
+ }
+ if(!phoneBrowser()){run();return}
+ const name='qt16.one.phone.game'
+ let running=false,leaving=false
+ const wait=()=>hold('這個瀏覽器已有遊戲','請回到原分頁繼續。關閉原分頁後，這裡會自動開啟。')
+ function enter(){
+   if(leaving||running)return
+   running=true
+   if(cover){
+     cover.remove();cover=null
+     for(const child of document.body.children)child.inert=false
+   }
+   run()
+ }
+ window.addEventListener('pagehide',()=>{leaving=true},{once:true})
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ try{phoneId()}catch{
+   hold('無法建立遊戲連線','請允許瀏覽器儲存網站資料，再重新整理。')
+   return
+ }
+ if(navigator.locks?.request){
+   const waiting=setTimeout(wait,180)
+   navigator.locks.request(name,async()=>{
+     clearTimeout(waiting)
+     if(leaving)return
+     await new Promise(done=>{
+       window.addEventListener('pagehide',done,{once:true})
+       enter()
+     })
+   }).catch(()=>{clearTimeout(waiting);hold('無法開啟遊戲','請關閉其他遊戲分頁並重新整理。')})
+   return
+ }
+ // Fallback for older WebViews without Web Locks. Release stale owners on wake.
+ const id=crypto.getRandomValues(new Uint32Array(4)).join('-')
+ let timer
+ function check(){
+   if(leaving)return
+   const now=Date.now(),current=JSON.parse(localStorage.getItem(name)||'null')
+   if(current?.id!==id&&current?.until>now){
+     if(running){location.reload();return}
+     wait();return
+   }
+   localStorage.setItem(name,JSON.stringify({id,until:now+30000}))
+   if(!running)setTimeout(()=>{if(JSON.parse(localStorage.getItem(name)||'null')?.id===id)enter()},100)
+ }
+ window.addEventListener('storage',e=>{if(e.key===name)check()})
+ window.addEventListener('pagehide',()=>{
+   clearInterval(timer)
+   if(JSON.parse(localStorage.getItem(name)||'null')?.id===id)localStorage.removeItem(name)
+ })
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+ timer=setInterval(check,4000);check()
+}
+startOneGame(boot)
 
 </script>
 </body>
