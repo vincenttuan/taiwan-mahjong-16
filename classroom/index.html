@@ -529,6 +529,23 @@ dialog::backdrop{background:#001f20aa;backdrop-filter:blur(3px)}
  #hand .chosen{transform:translateY(-7px)}
 }
 
+nav button.toSchool,#content .top .toSchool{flex:none;font-weight:700;background:#d5f3e3;color:#104b3e;border:1px solid #8ec9af;padding:8px 12px}
+#content .top .toSchool{margin-left:auto;font-size:1rem}
+@media(max-width:900px){
+ header:has(.toSchool) nav button:not(.toSchool) span{display:none}
+ nav button.toSchool,#content .top .toSchool{font-size:16px;padding:7px 9px}
+}
+@media(max-width:420px){
+ header:has(.toSchool) .logo{display:none}
+ header:has(.toSchool){gap:4px;padding:0}
+ header:has(.toSchool) nav button:not(.toSchool){padding:7px 6px}
+}
+@media(max-width:355px){
+ header:has(.toSchool) h1{display:none}
+ header:has(.toSchool) .logo{display:block}
+}
+
+
 #school,#schoolStatus[hidden],.learning main,.learning footer{display:none}
 #schoolStatus{position:fixed;top:4px;right:10px;z-index:20;background:#ffe6a8;color:#342816;padding:9px 14px;border-radius:10px;max-width:94vw;font-size:17px;pointer-events:none}
 body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(12px,3.3vw,58px) 40px;height:auto;background:radial-gradient(ellipse at 20% 20%,#184e43,transparent 65%),#092423;font-size:20px}
@@ -760,6 +777,15 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 }
 @media(max-width:410px){.atDesk header .logo,.learning header .logo{display:none}.atDesk header h1,.learning header h1{font-size:17px}}
 @media(max-width:365px){.atDesk header h1,.learning header h1{display:none}.atDesk #nav,.learning #nav{margin-left:auto}}
+
+
+.rosterCard{position:relative;display:flex;min-width:0}
+.rosterCard .rosterHead{padding-right:58px}
+.rosterCard .kickBtn{position:absolute;top:13px;right:9px;font-size:16px;min-height:38px;padding:6px 8px;border-radius:10px;color:#ffdcce;border:1px solid #d58873;background:#542c28}
+.rosterCard .kickBtn:hover{background:#973c2e}
+.kickProfile{display:flex;align-items:center;gap:12px;font-size:22px;background:#e1f1e4;border-radius:12px;padding:12px;margin-top:12px}
+.kickProfile .classPet{width:52px;height:52px}
+@media(max-width:410px){.rosterHead{gap:5px}.rosterHead i{padding-inline:2px;width:26px}.rosterHead strong{font-size:17px}.rosterHead .petListIcon{width:32px;height:32px}}
 
 </style>
 </head>
@@ -4039,13 +4065,24 @@ function checkEnd(l,now){
    })
  }
 }
-function releaseStudent(l,id,now){
+function releaseStudent(l,id,now,rng=Math.random){
  const p=l.members.find(u=>u.id===id)
  if(!p)return
  l.members=l.members.filter(u=>u!==p)
  if(l.draw){
    l.draw.picks=l.draw.picks.map(n=>n===p.n?null:n)
-   if(l.draw.order)l.draw.order=l.draw.order.map(n=>n===p.n?0:n)
+   const seat=l.draw.order?.indexOf(p.n)??-1
+   if(seat>=0){
+     l.draw.order[seat]=0
+     // Keep all other portraits unchanged. The replacement does not reserve a student icon.
+     const pets=l.draw.pets
+     if(pets){
+       const free=classPets.map(([key])=>key).filter(k=>!pets.includes(k))
+       const unused=free.filter(k=>!l.members.some(u=>u.pet===k)&&!l.reservedPets?.includes(k))
+       const choices=unused.length?unused:free
+       pets[seat]=choices[Math.floor(rng()*choices.length)]
+     }
+   }
  }
  if(p.role==='seat'&&l.phase==='play'){
    moveRoom(l.room,{uid:p.n},{op:'leave'},now)
@@ -4194,7 +4231,7 @@ function classroomService(l,teacher,rng,save=()=>{},now=Date.now){
  }
  function release(id){
    links.delete(id)
-   releaseStudent(l,id,now());broadcast()
+   releaseStudent(l,id,now(),rng);broadcast()
  }
  function tick(){
    for(const u of l.members)if(!u.online&&u.releaseAt<=now())release(u.id)
@@ -4554,21 +4591,36 @@ async function firebaseHost(api,title,show,notice,restart=null){
  room.refresh()
  async function wake(){try{if(!stopped&&!document.hidden)await navigator.wakeLock?.request('screen')}catch{}}
  wake();document.addEventListener('visibilitychange',wake)
+ function kick(n){
+   if(stopped||!connected)throw Error('等待主控台連線')
+   const u=studentAt(l,n)
+   if(!u)throw Error('這位同學已經離開')
+   const uid=u.id
+   clients.delete(uid);delete drafts[uid]
+   // Revoke only this admission. Old reconnects cannot reclaim the released seat.
+   changes['kicks/'+uid]=classCode(16)
+   changes['picks/'+uid]=null
+   changes['online/'+uid]=null
+   room.release(uid)
+   flush()
+ }
  async function startOver(keep){
    if(stopped||!connected)throw Error('等待主控台連線')
    flush();dispose()
    return firebaseHost(api,l.title,show,notice,{code,session,keep})
  }
- return {startOver,send(x){if(stopped||!connected)throw Error('等待主控台連線');room.control(x)},stop:dispose}
+ return {kick,startOver,send(x){if(stopped||!connected)throw Error('等待主控台連線');room.control(x)},stop:dispose}
 }
 async function firebaseStudent(api,code,nick,show,notice,pet=null,showRanking=()=>{},resume=null){
  const {auth,db,dbSDK:{ref,set,get,onValue,onDisconnect,remove}}=api
  const uid=auth.currentUser.uid,sid=classCode(16),at=k=>ref(db,'lessons/'+code+'/'+k)
  const meta=at('meta'),online=at('online/'+uid),mine=at('views/'+uid),req=at('requests/'+uid)
- const info=(await get(meta)).val()
+ const kickRef=at('kicks/'+uid)
+ const [info,admission]=await Promise.all([get(meta).then(s=>s.val()),get(kickRef).then(s=>s.val())])
  if(!info||info.until<Date.now())throw Error('找不到這堂課，請核對課號')
  if(resume&&(resume.epoch||null)!==(info.epoch||null))throw Error('老師已重開教室，請重新報到')
- sessionStorage.setItem('qt.school.entered.'+code,JSON.stringify({uid,nick,pet,epoch:info.epoch||null}))
+ if(resume&&(resume.admission||null)!==admission)throw Error('老師已將你移出教室，請重新報到')
+ sessionStorage.setItem('qt.school.entered.'+code,JSON.stringify({uid,nick,pet,epoch:info.epoch||null,admission}))
  const token=await auth.currentUser.getIdTokenResult()
  const anonymous=auth.currentUser.isAnonymous
  if(anonymous&&(!anonymousAlias(nick)||!validPet(pet)))throw Error('請輸入別名並選擇頭像')
@@ -4576,6 +4628,7 @@ async function firebaseStudent(api,code,nick,show,notice,pet=null,showRanking=()
  const device=phoneId()
  if(device)registration.device=device
  if(info.epoch)registration.epoch=info.epoch
+ if(admission)registration.admission=admission
  let stopped=false,ready=false,owned=false,disconnect,loading=false,watch
  const off=[]
  function stop(){
@@ -4608,6 +4661,11 @@ async function firebaseStudent(api,code,nick,show,notice,pet=null,showRanking=()
    if(stopped)return
    if(!s.exists()||s.val().epoch!==info.epoch){
      owned=false;stop();show({closed:true,restarted:s.exists()})
+   }
+ },fail))
+ off.push(onValue(kickRef,s=>{
+   if(!stopped&&s.val()&&s.val()!==admission){
+     owned=false;stop();show({closed:true,kicked:true})
    }
  },fail))
  off.push(onValue(online,s=>{
@@ -4838,7 +4896,7 @@ function launchOnline(){
        wire=await firebaseStudent(api,code,nick,receive,notice,pet,updateRanking,resume)
      }
    }catch(e){
-     const msg=e.code==='auth/popup-closed-by-user'?'已取消登入':e.code==='auth/popup-blocked'?'請允許彈出式視窗，或改用 Chrome / Safari':/找不到這堂課|老師已重開/.test(e.message)?e.message:inTeacher?'請確認使用指定的老師帳號登入':'登入失敗，請檢查網路後重試'
+     const msg=e.code==='auth/popup-closed-by-user'?'已取消登入':e.code==='auth/popup-blocked'?'請允許彈出式視窗，或改用 Chrome / Safari':/找不到這堂課|老師已重開|老師已將你移出/.test(e.message)?e.message:inTeacher?'請確認使用指定的老師帳號登入':'登入失敗，請檢查網路後重試'
      if(!inTeacher)sessionStorage.removeItem('qt.school.entered.'+code)
      preview?.stop();preview=null;stopHints?.();stopHints=null
      showEntry()
@@ -4955,6 +5013,7 @@ function launchOnline(){
    }
    if(f.closed||f.phase==='closed'||f.replaced){
      if(inTeacher)sessionStorage.removeItem(classCache)
+     if(f.kicked)return finish('老師已將你移出教室',true)
      if(f.restarted)return finish('老師已重開教室，請重新報到',true)
      return finish(f.replaced?'已在其他分頁報到':'本堂課已結束')
    }
@@ -4977,7 +5036,7 @@ function launchOnline(){
    else if(f.role==='watch')observer()
    else if(f.v){
      document.body.className='atDesk';el.replaceChildren()
-     if(v&&v.legal.length===f.v.legal.length&&prev.seq===f.seq&&!sent&&!change){send({op:'ack',version:f.version});return}
+     if(v&&v.legal.length===f.v.legal.length&&prev.seq===f.seq&&!sent&&!change&&prev.names?.every((name,i)=>name===f.names[i]&&prev.pets[i]===f.pets[i])){send({op:'ack',version:f.version});return}
      if(sent||change||prev.seq!==f.seq){dismiss();chosen=null;drawer=false;shown=false}
      v=f.v;busy=false;sent=false;refresh()
      if(v.legal.length)sound()
@@ -5026,7 +5085,9 @@ function launchOnline(){
      const txt='<span class="rosterHead"><i>'+(mark?'✓':String(p.n).padStart(2,'0'))+'</i>'+classPet(p.pet,'petListIcon')+'<span><strong>'+esc(p.nick)+'</strong><small>'+(p.profile&&p.profile!==p.nick?esc(p.profile)+' · ':'')+stampTime(p.joined)+' 報到</small></span><b>'+state+'</b></span>'+
       '<span class="rosterCash"><span>餘額 <strong>'+money(p.coins)+'</strong></span><span>今日輸贏 '+netLabel(p.today)+'</span></span>'+
       '<span class="rosterStats"><span>累計局數<strong>'+p.played+'</strong></span><span>胡牌次數<strong>'+p.wins+'</strong></span><span>勝率<strong>'+winRate(p.wins,p.played)+'</strong></span></span>'
-     return entryBtn('person:'+p.n,txt,'classRow '+(mark?'picked':p.online?'role-'+p.role:'offline'),!p.online||mode==='watch'&&p.role==='seat')
+     const select=entryBtn('person:'+p.n,txt,'classRow '+(mark?'picked':p.online?'role-'+p.role:'offline'),!p.online||mode==='watch'&&p.role==='seat')
+     if(!cloud)return select
+     return '<div class="rosterCard">'+select+button('edu-kick:'+p.n,'踢出','kickBtn','aria-label="踢出 '+esc(p.nick)+'"')+'</div>'
    }).join('')
    const old=$('roster').scrollTop
    const contents=rows||'<div class="noOne">'+(list.length?'沒有符合的同學':'尚無學生報到<br>出示報到碼，讓同學掃碼加入')+'</div>'
@@ -5120,6 +5181,18 @@ function launchOnline(){
    }
    if(!isHost())return
    switch(op){
+    case 'kick':{
+      const p=frame.list.find(u=>u.n===n)
+      if(!p||!wire?.kick)return
+      const hand=p.role==='seat'&&['draw','reveal','play'].includes(frame.phase)
+      openDialog('踢出這位同學？','<div class="kickProfile">'+classPet(p.pet)+'<b>'+esc(p.nick)+'</b></div><p>確認後會立即釋放這位同學的名稱與頭像。'+(hand?'目前的座位由電腦接手。':'')+(p.persistent?'Google 帳戶保留已結算的戰績與餘額。':'匿名練習金與戰績會清除。')+'</p><div class="row restartActions">'+button('close','取消','soft')+entryBtn('kickNow:'+n,'確認踢出','restartConfirm')+'</div>')
+      return
+    }
+    case 'kickNow':{
+      if(!wire?.kick||!modal.open||!$('content').querySelector('[data-do="edu-kickNow:'+n+'"]'))return
+      dismiss();wire.kick(n);selected.delete(n);note('已移出同學並釋放名稱與頭像')
+      return
+    }
     case 'person':{
       if(mode==='watch')return send({op:frame.list.find(p=>p.n===n).role==='watch'?'recall':'watch',n})
       if(selected.has(n))selected.delete(n)
@@ -5355,10 +5428,12 @@ function speak(e){
  const u=new SpeechSynthesisUtterance(e.text==='打出'||e.text==='摸打'?name(e.id):e.text)
  u.voice=voice;u.rate=1.4;speechSynthesis.cancel();speechSynthesis.speak(u)
 }
+const soloMode=typeof launchOnline!=='function'
+const schoolButton=()=>button('toSchool','學生登入','toSchool','title="儲存單機牌局並前往學生登入"')
 function nav(){
  if(multiplayer)return multiplayer.nav()
  $('nav').innerHTML=ib('sound',prefs.audio?'sound':'mute',prefs.audio?'音效開':'音效關')+ib('log','log','牌局紀錄')+
- ib('settings','gear','設定')+ib(original?'return':'new',original?'undo':'plus',original?'回原局':'開新桌','gold')
+ ib('settings','gear','設定')+ib(original?'return':'new',original?'undo':'plus',original?'回原局':'開新桌','gold')+schoolButton()
 }
 function melds(p){
  return '<span class="melds">'+p.melds.map(m=>'<span class="meld" title="'+actions[m.type]+'">'+
@@ -5555,20 +5630,36 @@ function renderCoach(){
 function render(){
  document.documentElement.style.fontSize=prefs.textSize+'px'
  nav();renderField();renderHand();renderCommands();renderCoach()
- $('save').textContent=multiplayer?multiplayer.caption():original?'試打中，原局已保留':temporary?'暫存模式，請匯出紀錄':'●  已自動儲存於此瀏覽器'
+ $('save').textContent=multiplayer?multiplayer.caption():original?'試打中，原局已保留':storageFailed?'暫存模式，請匯出紀錄':'●  已自動儲存於此瀏覽器'
 }
 function refresh(){
  report=!busy&&!v.result&&prefs.mode!==2&&(!multiplayer||multiplayer.coach()&&v.legal.length)?analyse(v):null
  render()
 }
-function snapshot(){return {version:RULES,state:(original||game).state,prefs,archive,drills,manual:original?[]:manual}}
+let leavingSolo=false,storageFailed=false
+const fallbackKey='qt16.practice.fallback.v1'
+function snapshot(){return {version:RULES,savedAt:Date.now(),state:(original||game).state,branch:original?game.state:null,prefs,archive,drills,manual}}
 async function save(){
  if(multiplayer)return multiplayer.save()
- if(temporary)return
- try{await persist(snapshot())}catch{temporary=true;$('save').textContent='暫存模式，請匯出紀錄'}
+ const data=snapshot()
+ if(!temporary)try{await persist(data);return true}catch{temporary=true}
+ try{localStorage.setItem(fallbackKey,JSON.stringify(data));storageFailed=false;return true}
+ catch{storageFailed=true;$('save').textContent='暫存模式，請匯出紀錄';return false}
 }
+async function goToSchool(){
+ if(leavingSolo||!game?.state)return
+ leavingSolo=true
+ if(!await save()){
+   leavingSolo=false
+   openDialog('牌局無法儲存','<p>請確認瀏覽器允許儲存資料，且有足夠的可用空間。你可以留在這一局，稍後再試。</p>'+button('close','回到牌局','major wide'))
+   return
+ }
+ globalThis.speechSynthesis?.cancel()
+ location.assign(location.protocol==='file:'?'./classroom/index.html':'./classroom/')
+}
+window.addEventListener('pageshow',()=>{leavingSolo=false})
 function openDialog(title,body,locked=false){
- $('content').innerHTML='<div class="between top"><h2>'+title+'</h2>'+(locked?'':button('close',icon('close'),'','aria-label="關閉"'))+'</div>'+body
+ $('content').innerHTML='<div class="between top"><h2>'+title+'</h2>'+(soloMode?schoolButton():'')+(locked?'':button('close',icon('close'),'','aria-label="關閉"'))+'</div>'+body
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -5813,6 +5904,8 @@ function restoreSession(s){
  dismiss();refresh()
 }
 function handle(input){
+ if(leavingSolo)return
+ if(soloMode&&input==='toSchool')return goToSchool()
  if(multiplayer&&multiplayer.handle(input))return
  const [op,arg]=input.split(':'),num=Number(arg)
  if(op==='close')return dismiss()
@@ -5859,17 +5952,17 @@ function handle(input){
  case 'reviewAt':return reviewAt(num)
  case 'retry':return reviewAt(...arg.split('-').map(Number))
  case 'branch':original=game;restoreSession(game.branch(num));note('試打模式，原局與練習分保留');return
- case 'return':{const s=original;original=null;restoreSession(s);return showResult()}
+ case 'return':{const s=original;original=null;restoreSession(s);save();return showResult()}
  }
 }
 document.addEventListener('click',event=>{
- if(drawer&&!modal.open&&!event.target.closest('#coach,[data-do=drawer]')){drawer=false;renderCoach();return}
+ if(drawer&&!modal.open&&!event.target.closest('#coach,[data-do=drawer],[data-do=toSchool]')){drawer=false;renderCoach();return}
  const target=event.target.closest('button[data-do]')
  if(target&&!target.disabled)handle(target.dataset.do)
 })
 modal.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
 document.addEventListener('keydown',e=>{
- if(modal.open||busy||e.repeat||!v)return
+ if(leavingSolo||modal.open||busy||e.repeat||!v)return
  if(e.key==='Escape'){chosen=null;drawer=false;render()}
  if(e.key==='Enter'&&chosenAction()){e.preventDefault();act(chosenAction())}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
@@ -5881,9 +5974,14 @@ document.addEventListener('keydown',e=>{
 async function boot(){
  let data
  try{data=await openSave()}catch{temporary=true}
+ try{
+   const backup=JSON.parse(localStorage.getItem(fallbackKey))
+   if(backup?.version===RULES&&backup.state&&(!data||backup.savedAt>(data.savedAt||0)))data=backup
+ }catch{}
  if(data?.version===RULES&&data.state){
    Object.assign(prefs,data.prefs);archive=data.archive||[];manual=data.manual||[];drills=data.drills||[]
-   game=new LocalGameService(data.state);reply=game.resume();v=reply.view;refresh()
+   if(data.branch)original=new LocalGameService(data.state)
+   game=new LocalGameService(data.branch||data.state);reply=game.resume();v=reply.view;refresh()
  }else{
    game=new LocalGameService()
    await run('start',null,{length:'single',level:'easy'})
