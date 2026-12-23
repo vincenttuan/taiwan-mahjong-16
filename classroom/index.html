@@ -662,10 +662,13 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 .entryClass.studentEntry .lessonCard .petHint{font-size:16px;line-height:1.4;color:#425e53;margin:0 0 8px}
 .petList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 .petOption.usedPet .classPet{filter:grayscale(1);opacity:.58}
-.petOption{padding:3px;border:3px solid transparent;border-radius:18px;position:relative;aspect-ratio:1;background:#e6eee4}
+.petOption{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px;border:2px solid transparent;border-radius:15px;position:relative;background:#e6eee4;color:#153f35}
+.portraitName{font-size:17px;line-height:1.35;letter-spacing:0;white-space:nowrap;font-weight:700}
+.petOption.usedPet{background:#e5e5df;color:#585b5a}
+@media(max-width:970px){.petList{grid-template-columns:repeat(5,minmax(0,1fr))}.portraitName{font-size:clamp(14px,4.2vw,17px)}}
 .petOption .classPet{width:100%;height:auto}
 .petOption[aria-pressed=true]{background:#d3f3d8;border-color:#146654}
-.petOption[aria-pressed=true]::after{content:"✓";position:absolute;right:-3px;bottom:-3px;width:24px;line-height:24px;border-radius:50%;color:white;font-weight:bold;background:#146654;font-size:17px}
+.petOption[aria-pressed=true]::after{content:"✓";position:absolute;right:-3px;top:-3px;width:24px;line-height:24px;border-radius:50%;color:white;font-weight:bold;background:#146654;font-size:17px}
 .petOption:hover{background:#cee4d6}
 .entryError:not(:empty){font-size:17px;font-weight:700;color:#a53527;margin-top:8px}
 .studentEntry #gsi{display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
@@ -3639,143 +3642,184 @@ function roomView(r,uid,now=Date.now()){
  return out
 }
 
-// Only a fixed icon key is exchanged. The illustrations are rendered locally.
-const classPets=[
- ['panda','熊貓','9adcca'],['cat','橘貓','ffcb96'],['frog','青蛙','adddff'],['fox','狐狸','ffb6ab'],['rabbit','白兔','e1c0fa'],
- ['penguin','企鵝','a9e1f2'],['dog','柴犬','fee09d'],['owl','貓頭鷹','c6c3ff'],['duck','小鴨','afe3c2'],['bear','小熊','ffc0d1'],
- ['tiger','老虎','b7e6ba'],['pig','小豬','b3def4'],['koala','無尾熊','f7d59d'],['lion','獅子','ffb4a1'],['elephant','大象','e6c2ff'],
- ['seal','海豹','75d1dc'],['monkey','猴子','c5e690'],['deer','小鹿','ffcbcb'],['hamster','倉鼠','abd2ff'],['cow','乳牛','f7d978'],
- ['sheep','綿羊','bee6ce'],['mouse','小鼠','ffe1bb'],['octopus','章魚','a7e4f3'],['shark','鯊魚','aadfe7'],['parrot','鸚鵡','c1e5aa'],
- ['dino','恐龍','ffd1aa'],['chick','小雞','fec5da'],['raccoon','浣熊','cacbff'],['otter','水獺','a1e1cf'],['bee','蜜蜂','e2c4fd']
+// These stable slot keys are part of the existing Firebase classroom protocol.
+// Changing the portraits must not invalidate active registrations.
+const biblePortraits=[
+ // slot, name, background, robe, hair, hairstyle, beard, expression, emblem, skin
+ ['panda','挪亞','90dcf6','28858a','fff6dc','wrap','long','joy','ark',1],
+ ['cat','撒拉','e0c8ff','9257aa','eeeeff','veil','','wink','stars',0],
+ ['frog','約瑟','94e5d2','177dbe','462830','egypt','','laugh','coat',2],
+ ['fox','米利暗','ffcf84','ef6665','582e32','veil','','joy','drum',1],
+ ['rabbit','摩西','ffb8a7','b4453d','fffbe4','part','long','smile','stone',1],
+ ['penguin','約書亞','bcdfa5','247967','432632','helm','short','laugh','shield',2],
+ ['dog','底波拉','f9c7da','146c71','3a2634','band','','smile','palm',2],
+ ['owl','基甸','9abeef','c1433f','64392c','tie','short','wink','torch',1],
+ ['duck','參孫','ffca76','ad592c','412539','mane','round','laugh','strong',2],
+ ['bear','路得','a7ded3','d7743e','703629','scarf','','wink','grain',0],
+ ['tiger','撒母耳','a4bff9','ede1c3','61322b','tuft','','smile','lamp',1],
+ ['pig','大衛','a6dfad','248a87','a34728','curls','','joy','harp',0],
+ ['koala','所羅門','b9cbff','703e9c','5f2f2b','crown','round','smile','book',1],
+ ['lion','以利亞','ffd394','995433','b4afbb','wild','long','wink','raven',2],
+ ['elephant','尼希米','aadcd6','44628f','513031','wrap','short','joy','wall',1],
+ ['seal','以斯帖','f9b5d4','b43b7a','452636','queen','','smile','sceptre',0],
+ ['monkey','但以理','97d5f0','7152a9','412737','cap','','wink','lion',2],
+ ['deer','約拿','94e4cb','2387aa','934729','tie','round','oh','whale',0],
+ ['hamster','馬利亞','fbd585','3986cd','573132','veil','','smile','lily',1],
+ ['cow','馬大','ffb3a6','477961','462838','bun','','joy','bread',2],
+ ['sheep','馬太','cabeff','aa453c','712f28','cap','short','smile','quill',0],
+ ['mouse','彼得','87dbec','ce7226','8c7679','curls','round','laugh','key',1],
+ ['octopus','耶穌','ffdd87','fff6de','753624','part','short','smile','lamb',1],
+ ['shark','約翰','ffc8cf','347d7c','663426','sweep','','wink','heart',0],
+ ['parrot','安得烈','a4daff','22569a','543037','wrap','round','joy','fish',2],
+ ['dino','撒該','cfe68a','db7e2c','6c3325','bald','short','laugh','tree',1],
+ ['chick','呂底亞','d8c6ff','823a98','422637','scarf','','laugh','cloth',2],
+ ['raccoon','提摩太','9de2d1','4966b4','4b272b','tuft','','wink','scroll',0],
+ ['otter','多加','ffcf92','cb456b','713729','bun','','smile','thread',1],
+ ['bee','保羅','a6c8fc','5e429a','725155','bald','long','joy','letter',1]
 ]
+const classPets=biblePortraits.map(row=>row.slice(0,3))
+const portraitCache=new Map()
 function classPet(key,extra=''){
- const pet=classPets.find(([k])=>k===key)
- if(!pet)return ''
- const [,label,bg]=pet,ink='#29353b',milk='#fff9e9',orange='#ff9e40',pink='#f89194'
- const oval=(x,y,w,h,c,r=0)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+c+'" transform="rotate('+r+' '+x+' '+y+')"/>'
- const path=(d,c,stroke='none',w=3)=>'<path d="'+d+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'
- const pair=draw=>draw+'<g transform="translate(100 0) scale(-1 1)">'+draw+'</g>'
- const head=(color,top=22)=>path('M12 60 Q12 '+top+' 50 '+top+' Q88 '+top+' 88 60 C88 97 12 97 12 60Z',color,ink,3.4)
- const ear=(c,d)=>pair(oval(25,29,14,15,ink)+oval(25,29,11,12,c)+oval(25,29,6,7,d))
- const eye=(x=34,y=53,w=5)=>oval(x,y,w,w+1.8,ink)+oval(x-1.2,y-2,w*.38,w*.38,'white')
- const eyes=pair(eye()),blush=pair(oval(26,65,6,3.3,pink))
- const nose=path('M44 60 Q50 57 56 60 Q56 64 50 66 Q44 64 44 60',ink)
- const grin=path('M41 68 Q45 74 50 67 Q55 74 59 68','none',ink)
- const beak=path('M40 58 L50 53 L60 58 L50 67Z',orange,ink,2.5)
- const tuft=path('M38 29Q25 10 44 18Q53 3 56 19Q72 12 61 29',orange,ink)
- let icon
- const ring=(x,y,w,h,c,thick=3)=>oval(x,y,w,h,ink)+oval(x,y,w-thick,h-thick,c)
- const happy=pair(path('M28 54Q34 45 40 54','none',ink,4))
- const freckles=pair(oval(22,60,2,2,milk)+oval(27,64,2,2,milk))
- const whiskers=pair(path('M31 65L12 60M30 70L10 72M32 74L18 82','none',ink,2.4))
- const snout=(c,d)=>ring(50,66,19,12,c)+pair(oval(43,66,3,5,d))
- const smallSmile=path('M43 68Q50 75 57 68','none',ink,3)
- const clump=(count,dx,dy,r,c)=>Array.from({length:count},(_,i)=>{
-   const angle=i*2*Math.PI/count
-   return oval(50+Math.round(dx*Math.cos(angle)),53+Math.round(dy*Math.sin(angle)),r,r,c)
- }).join('')
- switch(key){
- case 'panda':
-   icon=pair(oval(24,29,15,15,ink))+head(milk)+pair(oval(33,53,12,14,ink,30)+oval(35,51,3.8,4,milk))+blush+nose+grin+
-    path('M49 27Q57 6 76 14Q64 28 49 27','#50a779',ink,2.4);break
- case 'cat':
-   icon=pair(path('M16 49 Q9 21 16 12 Q29 13 41 30',orange,ink)+path('M21 35 L19 20 L32 30',pink))+head(orange)+
-    pair(path('M37 26L42 35 M18 58L27 60','none','#b35d29',4))+oval(50,67,19,12,milk)+eye()+path('M60 54Q66 47 72 54','none',ink,4)+nose+grin+pair(path('M27 66L9 63 M26 71L12 75','none',ink,2.5));break
- case 'frog':
-   icon=head('#8bc957',32)+pair(oval(31,36,18,19,ink)+oval(31,36,15,16,'#8bc957')+oval(32,36,11,12,milk)+eye(33,36))+blush+
-    path('M33 60Q50 87 67 60 Q50 64 33 60',pink,ink,3);break
- case 'fox':
-   icon=pair(path('M18 49L10 10Q30 14 43 32',ink,ink)+path('M21 40L16 21L34 31',pink))+head('#ef773b')+
-    path('M14 54Q32 51 50 70 Q68 51 86 54 Q92 86 50 87 Q9 86 14 54',milk)+pair(eye(35,50))+oval(50,65,8,5.5,ink)+path('M44 74Q50 79 56 74','none',ink,2.5);break
- case 'rabbit':
-   icon=pair(oval(32,29,12,26,ink,-14)+oval(32,29,9,23,milk,-14)+oval(32,28,4,17,pink,-14))+head(milk,33)+pair(eye(34,57))+pair(oval(26,68,6,4,pink))+grin+oval(50,63,5,3,pink);break
- case 'penguin':
-   icon=head(ink,13)+pair(oval(38,57,21,27,milk)+eye(35,49))+blush+beak+path('M26 17L47 22L31 33Z M67 16L52 22L68 30Z','#ef5443',ink,2.5)+oval(50,23,6,6,'#d63932');break
- case 'dog':
-   icon=pair(path('M17 48 Q10 23 22 10 Q36 12 43 37','#d89245',ink)+path('M24 32L23 18L34 29',milk))+head('#e5a04e')+
-    path('M14 56 Q30 69 40 57 Q50 48 60 57 Q70 69 86 56 C90 97 10 97 14 56',milk)+pair(oval(34,40,6,3,milk,-14)+eye(34,51))+
-    path('M44 68Q50 88 56 68Z',pink,ink,2)+nose+grin;break
- case 'owl':
-   icon=pair(path('M19 47L12 12L45 29','#82596b',ink))+head('#94687d')+
-    pair(oval(33,50,20,21,milk)+oval(33,50,13,14,'#ffcb55')+eye(34,49,8))+beak+path('M40 74L44 77L48 74 M52 74L56 77L60 74','none',milk);break
- case 'duck':
-   icon=tuft+head('#ffd951')+pair(eye(33,48))+blush+oval(50,64,18,10,ink)+oval(50,64,15.5,7.5,orange)+path('M39 64 Q50 67 61 64','none',ink,2);break
- case 'bear':
-   icon=ear('#ae714d','#f6ae8d')+head('#b67b53')+eyes+oval(50,65,17,14,'#f8d59f')+nose+grin+blush+
-    path('M35 23 L30 9 L44 15 L50 5 L57 15 L70 9 L65 23Z','#ffcf4e',ink,2.7);break
- case 'tiger':
-   icon=ear(orange,'#8a4a29')+head('#ffb641')+pair(path('M14 45L28 51L15 52M15 59L27 61L19 66M33 26L43 24L41 37Z',ink))+
-    path('M45 23H55L50 41Z',ink)+pair(oval(41,67,14,11,milk))+eyes+nose+grin;break
- case 'pig':
-   icon=head('#ffadbc')+pair(path('M14 47Q3 1 36 21L26 31Z','#fa829c',ink,3))+eyes+snout('#ff7d9b','#8a394d')+blush+
-    path('M42 30Q58 15 52 11Q44 5 43 14Q43 24 63 16','none',ink);break
- case 'koala':
-   icon=pair(ring(21,36,20,22,'#8896af')+oval(21,37,12,14,'#ffc6bf'))+head('#afbfcd',24)+
-    path('M40 31L46 19L51 26L57 17L60 30','#afbfcd',ink,2.7)+eyes+blush+oval(50,60,10,14,ink)+oval(47,53,3,3,'#869cb1')+path('M44 76Q50 80 56 76','none',ink);break
- case 'lion':
-   icon=clump(10,31,32,16,ink)+clump(10,31,32,13,'#c85d30')+pair(ring(28,32,10,10,'#ffb031')+oval(28,32,4,4,'#c05c3e'))+
-    ring(50,56,31,30,'#ffcb52')+pair(oval(44,67,11,10,milk))+happy+nose+grin+
-    path('M39 24Q56 16 63 26Q49 25 44 34Z','#e47624',ink,2.5);break
- case 'elephant':
-   icon=pair(ring(21,50,19,25,'#789dd0')+oval(20,51,11,16,'#eab4cc'))+ring(50,47,31,33,'#92b7df')+
-    pair(eye(35,47)+path('M36 63L28 77Q41 78 44 67',milk,ink,2))+path('M42 59Q44 90 58 89Q72 89 70 76L61 75Q60 81 58 59','#92b7df',ink)+
-    path('M44 65L52 64M46 71L53 70','none','#55759f',2);break
- case 'seal':
-   icon=head('#eff6fc',20)+pair(eye(33,51))+oval(50,65,20,13,'#c8dfec')+nose+grin+whiskers+
-    path('M29 24L32 12L64 12L67 24Z','#3985bb',ink)+path('M23 24H73','none',ink,4)+oval(48,18,4,4,'#ffcb49');break
- case 'monkey':
-   icon=pair(ring(16,54,14,16,'#e49c6f')+oval(16,54,6,8,'#ad5737'))+ring(50,51,36,37,'#975636')+
-    path('M50 39 C30 11 8 47 28 61 C15 92 85 92 72 61 C92 47 70 11 50 39','#ffda9b')+eyes+pair(oval(47,60,1.5,2,ink))+
-    path('M38 67Q50 86 62 67Z',pink,ink,2)+path('M39 20Q45 16 36 7Q60 6 63 22','#985334',ink);break
- case 'deer':
-   icon=pair(path('M37 34L29 19L30 8M29 20L17 14','none','#69432e',7)+path('M28 50Q4 51 6 26Q29 27 35 39','#eda66e',ink))+
-    ring(50,56,32,35,'#d29455')+pair(oval(38,35,3,5,milk,25))+oval(50,30,3,4,milk)+eyes+freckles+
-    oval(50,70,15,13,'#ffecbe')+smallSmile+ring(50,62,9,7,'#ed5346',2);break
- case 'hamster':
-   icon=ear('#ecac51',pink)+head('#f0ae52')+path('M44 24Q47 50 27 57L14 54Q10 87 50 87Q90 87 86 54L73 57Q53 50 56 24Z',milk)+
-    eyes+blush+path('M44 68H56V79H44Z M50 69V78','white',ink,2)+grin+oval(50,61,5,4,pink);break
- case 'cow':
-   icon=pair(path('M29 33Q16 24 22 9Q33 23 43 23','#ffd881',ink)+path('M32 36Q19 21 4 35Q8 53 32 47',ink))+
-    head(milk,18)+path('M50 20Q41 25 47 39Q52 60 18 53Q14 20 50 20',ink)+eye(66,47)+oval(34,45,4,5,milk)+snout('#f6a7a6','#774453');break
- case 'sheep':
-   icon=clump(12,28,30,16,ink)+clump(12,28,30,13,milk)+pair(oval(19,51,13,8,'#795358',-29))+
-    ring(50,55,29,30,'#8a655e')+pair(oval(36,54,5,6,milk))+oval(50,68,14,11,'#e7b694')+nose+grin+
-    pair(oval(39,30,12,11,milk))+oval(50,25,13,13,milk)+path('M55 26Q47 34 44 25Q43 18 50 21','none','#d3b893',3);break
- case 'mouse':
-   icon=pair(ring(23,29,19,20,'#9995b5')+oval(23,29,12,13,pink))+head('#b6b4ce',28)+eyes+
-    oval(50,67,13,12,milk)+whiskers+smallSmile+ring(50,62,8,6,pink,2);break
- case 'octopus':
-   icon=pair(path('M41 64Q44 90 27 88Q19 87 20 80Q7 83 6 69L13 66Q21 76 25 59','#e4597d',ink))+
-    ring(50,46,34,33,'#f07389')+pair(eye(34,46))+pair(oval(28,57,6,3,'#ffc6ad'))+
-    ring(50,62,12,11,'#ffc191')+oval(50,62,5,5,'#813b50')+oval(35,25,7,4,'#ffbfb6',-27)+pair(ring(43,81,9,10,'#f07389',2));break
- case 'shark':
-   icon=path('M34 31Q40 13 61 5L59 26Q78 33 83 57L96 67L83 70Q48 103 17 70L4 67L17 53Q23 38 34 31Z','#6c9ec5',ink)+
-    path('M22 70Q50 37 78 70Q52 98 22 70',milk)+pair(eye(31,46))+
-    path('M32 60Q50 65 68 60Q53 90 32 60Z','#c64a51',ink,2)+path('M37 62L43 69L46 63L51 70L56 63L60 69L65 62Z','white');break
- case 'parrot':
-   icon=path('M28 37Q14 19 19 11Q41 12 47 25Q45 14 56 9Q69 16 69 37','#db3e3a',ink)+head('#ec5145',24)+
-    pair(oval(35,53,17,19,milk)+eye(34,50))+oval(50,70,10,12,ink)+path('M33 64Q45 39 65 60Q77 69 52 78L54 69Z','#ffd84e',ink);break
- case 'dino':
-   icon=path('M16 43L6 28L26 26L27 10L43 18L50 5L62 18L77 12L76 30L93 32L80 49Z','#ffb344',ink)+head('#6bc590',22)+
-    pair(eye(35,44))+ring(50,67,32,20,'#c2ea92')+pair(oval(40,59,2.5,3,ink))+path('M27 67Q50 78 73 67','none',ink)+
-    pair(path('M31 69L36 78L40 72',milk,ink,2));break
- case 'chick':
-   icon=pair(oval(16,65,9,18,'#f7ac31',-34))+head('#ffdf56',18)+path('M37 21Q31 7 44 15Q51 0 56 16Q72 6 63 21','#ffcf36',ink)+
-    happy+blush+beak+path('M22 78L28 72L37 81L47 72L56 81L66 70L76 78Q52 99 22 78',milk,ink,2.5);break
- case 'raccoon':
-   icon=ear('#87999e',ink)+head('#9fb6bd')+path('M15 43Q27 34 50 49Q73 34 85 43Q75 72 51 61Q24 75 15 43',ink)+
-    pair(oval(34,51,4,5,milk))+oval(50,67,16,12,milk)+nose+grin+
-    path('M13 76Q50 94 87 76L76 88Q50 98 23 88Z','#d65347',ink,2);break
- case 'otter':
-   icon=pair(ring(20,43,10,11,'#8f5631'))+head('#bb8050',21)+oval(50,64,30,21,'#ffe4b1')+eyes+whiskers+
-    oval(50,60,8,5,ink)+grin+pair(oval(28,81,9,10,'#b67740'))+path('M41 80L50 73L60 80L50 91Z','#57c6d4',ink,2);break
- case 'bee':
-   icon=pair(path('M39 30L28 11','none',ink,4)+oval(28,11,5,5,ink)+oval(16,67,12,15,'#effcff'))+
-    ring(50,54,37,37,'#ffd659')+path('M19 41Q50 27 81 41Q50 -3 19 41',ink)+
-    path('M16 44Q50 29 84 44','none',ink,5)+eyes+blush+smallSmile+
-    path('M20 74Q50 84 80 74Q52 102 20 74',ink)+oval(50,82,14,2,'#ffcc3f');break
+ const portrait=biblePortraits.find(([k])=>k===key)
+ if(!portrait)return ''
+ if(!portraitCache.has(key))portraitCache.set(key,drawPortrait(portrait))
+ const title=portrait[1]
+ return '<span class="classPet '+extra+'" data-pet="'+key+'" role="img" aria-label="'+title+'" title="'+title+'">'+portraitCache.get(key)+'</span>'
+}
+function drawPortrait([key,label,bg,robe,hair,style,beard,mood,symbol,tone]){
+ const ink='#452536',white='#fff9ea',gold='#ffc33f',lemon='#fff29d',pink='#ff7290',green='#4aba77',red='#e84551',blue='#45bdec',none='none'
+ const skin=['#ffdcba','#ffbe89','#d98856'][tone],shade=['#f6a378','#e58653','#b86045'][tone]
+ robe='#'+robe;hair='#'+hair
+ const path=(d,c,s=ink,w=2.4)=>'<path d="'+d+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>'
+ const line=(d,s=ink,w=2.4)=>path(d,none,s,w)
+ const oval=(x,y,r,h,c,s=none,w=2.4)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+h+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>'
+ const dot=(x,y,r,c,s=none,w=2.4)=>oval(x,y,r,r,c,s,w)
+ const pair=a=>a+'<g transform="translate(100 0) scale(-1 1)">'+a+'</g>'
+ const spin=(a,r,x,y)=>'<g transform="rotate('+r+' '+x+' '+y+')">'+a+'</g>'
+ const star=(x,y,r,c=white)=>'<g transform="translate('+x+' '+y+') scale('+r/10+')">'+path('M0-10 Q1-1 9 0 Q1 1 0 10 Q-1 1-9 0 Q-1-1 0-10Z',c,none)+'</g>'
+ const women=['veil','band','scarf','bun','queen'].includes(style)
+ const bush=['curls','wild','mane'].includes(style)
+ const long=women||['mane','wild','part','egypt'].includes(style)
+ let back=dot(50,50,50,'#'+bg)+star(10,36,6)+star(89,27,7)+dot(91,37,1.7,white)+dot(13,21,1.8,white)
+ if(symbol==='lamb')back+=dot(50,42,40,lemon,white,3)
+ if(symbol==='ark')back+=line('M8 36Q50-19 92 36','#ff6276',6)+line('M8 40Q50-15 92 40',gold,5)+line('M8 44Q50-11 92 44','#43c789',5)
+ const hood=style==='veil'||style==='egypt'
+ if(long)back+=path('M13 43C11 0 87-6 87 42Q88 65 93 71Q78 94 50 91Q22 94 7 71Q13 59 13 43Z',hood?robe:hair)
+ if(style==='bun')back+=dot(72,20,16,hair,ink)+line('M68 8Q80 8 82 19','#ffffff55',3)
+ if(bush)back+=pair([ [23,32],[17,45],[18,60],[24,71] ].map(([x,y])=>dot(x,y,style==='mane'?13:10,hair,ink)).join(''))
+ let body=path('M18 86Q22 70 50 70Q78 70 82 86Q51 111 18 86Z',robe)
+ body+=path('M31 76L51 96L69 76L61 72H39Z',white)+path('M39 75L51 87L61 75Z',skin)
+ if(symbol==='coat')body+=pair(line('M25 82L33 91',red,6)+line('M33 79L44 94',gold,6))
+ if(symbol==='lamb')body+=path('M62 74L39 97L53 98L72 78Z',red)
+ if(women)body+=dot(50,89,4,gold,ink,1.7)+dot(49,88,1.5,white)
+ let head=pair(oval(19,56,7,8,skin,ink)+oval(18,56,3,4,shade))
+ head+=path('M17 48C17 7 83 7 83 48V56C83 89 17 89 17 56Z',skin,ink,2.8)
+ head+=path('M19 47Q28 50 47 34Q60 48 81 48V29L46 17L19 30Z',shade,none)
+ let top=''
+ const fringe=path('M16 52C5-4 95-4 84 52Q79 51 76 42Q60 42 51 27Q39 43 23 42Q21 51 16 52Z',hair)
+ const shine=line('M25 29Q28 24 34 22M40 20L43 19','#ffffff52',3.5)
+ const curl=path('M16 49Q6 44 13 33Q7 22 21 19Q21 9 34 12Q42 2 52 10Q63 3 70 14Q83 12 83 24Q95 31 86 40Q87 48 79 49L74 38Q64 43 59 34Q50 43 42 35Q30 43 24 38L20 49Z',hair)
+ const gem=(x,y,c)=>path('M'+x+' '+(y-6)+'l5 6 -5 6 -5-6Z',c,ink,1.8)+dot(x-1,y-1,1.4,white)
+ switch(style){
+  case 'bald':
+   top=path('M18 52Q9 48 16 39Q12 30 23 28C30 6 71 6 77 28Q88 30 84 39Q91 47 82 52L72 35H28Z',hair)
+    +path('M23 40C27 3 73 3 77 40L70 43H30Z',skin,none)+line('M28 24Q50 0 72 24',ink,2.5)+oval(39,23,6,2.8,'#ffffff80')
+   break
+  case 'curls':top=curl+shine;break
+  case 'mane':case 'wild':
+   top=path('M16 50L5 43L14 35L7 24L21 23L19 12L33 14L39 4L49 11L61 4L67 15L82 12L81 23L94 26L86 37L93 43L81 51L74 36L68 42L60 31L50 38L39 29L29 41L25 36Z',hair)+shine
+   if(style==='mane')top+=path('M12 28Q48 18 88 28L87 36Q50 26 13 36Z',gold)+gem(50,27,red)
+   break
+  case 'sweep':case 'tuft':
+   top=path('M16 51Q4 43 16 31L10 27L21 22Q22 13 38 14L33 7Q51 6 57 13Q67 6 76 17Q90 19 86 36L92 40L82 51L75 37Q70 42 57 31Q54 40 39 41L42 34Q32 43 23 41L20 51Z',hair)+shine
+   if(style==='tuft')top+=line('M24 31Q40 23 49 25','#ffffff3d',2.5)
+   break
+  default:top=fringe+shine
  }
- return '<span class="classPet '+extra+'" data-pet="'+key+'" role="img" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#'+bg+'"/>'+icon+'</svg></span>'
+
+ switch(style){
+  case 'scarf':case 'veil':case 'egypt':
+   top+=path('M10 60Q4 5 48 5Q96 4 90 60L80 47Q78 24 50 21Q23 23 20 47Z',robe)
+   top+=line('M14 46Q19 17 49 16Q81 16 86 46',style==='egypt'?gold:white,3.6)
+   if(style==='egypt')top+=path('M10 39L6 71L17 78L22 40ZM90 39L94 71L83 78L78 40Z',gold)+pair(line('M12 50L18 52M11 59L17 61M11 68L16 70',robe,4))+gem(50,16,red)
+   if(style==='scarf')top+=path('M15 31Q-5 30 7 16Q20 9 22 24Q23 7 37 10Q44 23 23 30Z',robe)+dot(19,27,6,gold,ink)
+   if(symbol==='stars')top+=gem(50,16,gold)
+   break
+  case 'wrap':
+   top+=path('M12 39Q2 17 27 12Q48 0 73 12Q95 16 88 40Q50 29 12 39Z',white)
+     +path('M14 22Q48 43 81 13Q88 16 89 23Q66 42 12 34Z',robe)
+     +line('M26 14L45 23M41 10L61 19','#dfbda0',3)
+   break
+  case 'helm':
+   top+=path('M43 13Q31 3 16 17Q22 0 47 4Q60 6 57 19Z',red)+path('M13 39Q16 11 50 10Q84 11 87 39L78 62L75 40L51 35L25 40L22 62Z',gold)
+     +path('M45 10H55V29L88 34V41L56 36L50 45L44 36L12 41V34L45 29Z',robe)+line('M25 26L35 19',lemon,4)
+   break
+  case 'tie':case 'band':case 'bun':
+   top+=path('M14 24Q48 33 86 24L87 34Q51 42 13 34Z',robe)+line('M22 29Q40 34 64 31',white,1.7)
+   if(style==='tie')top+=path('M83 28Q83 12 97 21L88 30L97 39Q83 43 83 28Z',robe)
+   if(style==='band')top+=gem(50,33,gold)+pair(dot(16,65,4,gold,ink,1.5))
+   if(style==='bun')top+=dot(77,31,7,pink,ink)+dot(77,31,3,lemon)
+   break
+  case 'cap':
+   top+=path('M14 35L17 19Q27 6 50 7Q74 6 82 19L86 35Q50 25 14 35Z',robe)
+     +path('M14 26Q50 15 86 26V36Q50 25 14 36Z',gold)+gem(50,25,blue)
+   break
+  case 'crown':case 'queen':
+   top+=path(style==='queen'?'M19 31L9 16L30 20L34 10L41 17L50 3L59 17L66 10L70 20L91 16L81 31Q50 24 19 31Z':'M19 31L14 8L33 19L50 3L67 19L86 8L81 31Q50 25 19 31Z',gold)
+    +line('M22 26Q50 20 78 26',lemon,3)+gem(50,20,style==='queen'?pink:blue)+pair(dot(29,24,3,red,ink,1.4))
+   if(style==='queen')top+=pair(dot(16,66,4,gold,ink,1.5))
+   break
+ }
+ if(beard){
+   head+=path(beard==='long'?'M18 54Q18 82 30 83Q31 91 41 88Q51 102 62 88Q73 90 74 80Q86 72 82 54Q70 65 50 62Q27 65 18 54Z':'M18 55Q17 78 36 80Q50 '+(beard==='short'?'88':'97')+' 64 80Q83 78 82 55Q69 67 50 64Q26 66 18 55Z',hair)
+   head+=oval(50,64,16,10,skin)
+   if(beard!=='short')head+=pair(path('M50 62Q43 56 36 63L28 66Q37 74 50 62Z',hair,ink,1.6))
+ }
+ const blush=oval(29,61,6,3.5,'#ff8076bb')
+ const eye=oval(35,53.5,4.9,6.5,ink)+dot(33.6,51.5,1.9,'white')+dot(36,56.5,.95,'#ffa069')+(women?line('M32 51L28 49',ink,2):'')
+ const happy=line('M29 55Q35 45 40 55',ink,3.6)
+ let face=pair(blush+line('M30 44Q35 41 39 43',hair==='#fffbe4'?ink:'#61332b',2.2))
+ face+=mood==='joy'?pair(happy):mood==='wink'?eye+pair(happy).slice(happy.length):pair(eye)
+ face+=mood==='oh'?oval(50,66,3.6,4.6,ink):['laugh','joy'].includes(mood)?path('M44 64Q50 66 56 64Q55 76 45 69Z',ink,ink,1.6)+oval(50,69,3.6,1.9,pink):line('M45 65Q50 71 55 65',ink,2.6)
+ let badge=''
+ const paper=path('M67 59H90V86H67Z',white)+line('M72 66H85M72 72H83M72 78H81','#9b6243',2)
+ const leaf=path('M75 67Q70 55 85 55Q89 65 75 67Z',green)
+ switch(symbol){
+  case 'ark':
+   badge=path('M68 71V61H87V71ZM64 61L77 52L91 61Z',gold)+dot(77,65,2,ink)+path('M58 69H96Q90 91 68 84Z','#ac5931')+line('M63 83Q71 77 77 82Q83 86 90 81',blue,5);break
+  case 'stars':badge=path('M79 54L84 64L96 65L87 74L89 86L79 80L68 86L70 74L62 65L74 64Z',gold)+star(78,68,8)+star(93,52,7,lemon);break
+  case 'coat':badge=path('M69 60L75 57Q79 65 84 57L96 64L92 73L88 70V85H68V70L64 73L60 64Z',gold)+line('M72 65V82',red,5)+line('M78 67V82',green,5)+line('M84 65V82','#8056b1',5);break
+  case 'drum':badge=dot(78,72,17,gold,ink)+dot(78,72,12,white,ink,2)+[0,60,120,180,240,300].map(r=>spin(dot(78,58,3,pink,ink,1.5),r,78,72)).join('')+star(78,72,9,gold);break
+  case 'stone':badge=spin([59,76].map(x=>'<g transform="translate('+x+' 0)">'+path('M0 85V62A8.5 8.5 0 0 1 17 62V85Z','#d4dfef')+line('M5 64H12M5 70H12M5 76H10','#58617c',2.5)+'</g>').join(''),9,76,70);break
+  case 'shield':badge=path('M78 53Q85 59 95 59Q96 82 78 89Q61 81 61 59Q71 59 78 53Z',gold)+path('M78 60L89 64Q88 76 78 82Q69 76 67 64Z',robe)+star(78,70,8);break
+  case 'palm':badge=line('M72 88Q81 77 78 59','#543023',6)+line('M72 88Q81 77 78 59',gold,2.5)+[-70,-30,15,60,100].map(r=>spin(path('M79 62Q64 53 81 43Q88 51 79 62Z',green,ink,1.7),r,79,62)).join('');break
+  case 'torch':badge=path('M70 86L74 63H87L78 89Z',gold)+path('M76 68Q57 63 72 44L76 52Q83 46 79 34Q99 52 86 66Z','#ff692b')+path('M76 64Q71 60 81 50Q87 65 76 64Z',lemon,none)+path('M69 65L91 69L88 76L69 72Z','#af744b');break
+  case 'strong':badge=path('M65 85Q60 68 78 72L80 65L73 64Q69 61 76 54Q82 49 87 55Q97 68 90 80Q84 89 65 85Z',skin)+line('M69 74Q78 67 82 77')+star(93,47,7,lemon);break
+  case 'grain':badge=[-17,16].map(r=>spin(line('M75 89V57',ink,4)+[0,9,18].map(y=>'<g transform="translate(0 '+y+')">'+path('M75 60Q64 59 66 49Q75 49 75 60Q76 49 84 49Q86 59 75 60Z',gold,ink,1.6)+'</g>').join('')+oval(75,49,3.7,6,gold,ink,1.6),r,75,89)).join('');break
+  case 'lamp':badge=path('M61 68L87 71Q100 63 95 76Q93 81 87 80Q79 91 68 82Z',gold)+path('M68 67Q57 62 70 47Q83 67 68 67Z','#ff7d26')+dot(69,61,3,lemon);break
+  case 'harp':badge=line('M67 60V76M75 58V81M82 61V79',white,2.5)+[ink,gold].map((c,i)=>line('M61 55Q68 61 75 57Q84 52 90 60L86 82Q61 90 61 55Z',c,i?4:8)).join('')+dot(90,58,4,gold,ink);break
+  case 'book':badge=path('M59 59Q69 56 77 62Q84 56 95 59V83Q86 80 77 87Q67 80 59 83Z',white)+line('M77 62V86M64 65L71 67M64 71L71 73M83 67L90 65M83 73L90 71','#93624d',1.8);break
+  case 'raven':badge=path('M68 78Q59 65 71 58Q84 52 88 67L97 79L88 78Q76 90 68 78Z','#3f405d')+path('M67 64L56 69L68 73Z',gold)+dot(74,64,3,white)+dot(73,64,1.5,ink)+path('M76 72Q82 65 89 75Q83 81 76 72Z','#716799');break
+  case 'wall':badge=path('M60 86V64H66V57H88V64H95V81L87 86Z','#df7654')+line('M61 74H94M65 64H89M78 65V74M69 74V85M86 74V85',ink,2);break
+  case 'sceptre':badge=line('M72 88L84 51',ink,8)+line('M72 88L84 51',gold,4)+dot(85,52,10,gold,ink)+gem(85,52,pink)+star(93,41,6);break
+
+  case 'lion':badge=dot(78,71,18,'#cf6826',ink)+dot(67,61,5,gold,ink)+dot(89,61,5,gold,ink)+dot(78,71,12,gold,ink,1.6)+dot(73,69,2,ink)+dot(83,69,2,ink)+oval(78,75,6,4,white)+dot(78,73,2,ink);break
+  case 'whale':badge=path('M60 75Q60 59 75 60Q85 60 86 70Q88 60 96 56Q99 86 74 85Q62 84 60 75Z',blue)+dot(68,69,2.8,ink)+line('M64 77Q72 85 84 78',white,3.6)+line('M72 54L70 48M78 55L83 50',blue,4);break
+  case 'lily':badge=line('M73 87L80 64',green,5)+spin(leaf,-65,77,75)+path('M78 72Q64 67 65 53L74 58L82 46L86 58L96 55Q93 72 78 72Z',white)+line('M80 66L82 58',gold,4);break
+  case 'bread':badge=spin(oval(77,73,20,12,'#f2a138',ink)+line('M65 65L67 72M74 63L76 70M83 64L85 71',lemon,4),-22,77,73);break
+  case 'quill':badge=path('M64 86Q64 72 71 70Q70 50 95 44Q95 58 89 61L82 63L89 65Q85 73 74 75Z',white)+line('M65 85L86 55','#88553c',2);break
+  case 'key':badge=line('M83 65L64 84M70 78L75 84M76 72L81 78',ink,9)+line('M83 65L64 84M70 78L75 84M76 72L81 78',gold,4.5)+dot(84,61,11,gold,ink)+dot(84,61,4,robe,ink);break
+  case 'lamb':badge=oval(76,74,15,14,white,ink)+pairLamb()+path('M60 66Q56 57 66 57Q71 48 78 55Q89 51 91 61Q95 71 83 68Q77 73 71 68Q63 71 60 66Z',white)+dot(70,74,2,ink)+dot(82,74,2,ink)+oval(76,78,3,2,pink);break
+  case 'heart':badge=path('M77 87Q50 68 64 58Q71 53 78 63Q88 51 95 63Q99 74 77 87Z',red)+oval(67,64,3,2,white)+star(90,54,6);break
+  case 'fish':badge=path('M57 74Q68 51 86 69L96 60V81L86 75Q71 93 57 74Z',blue)+dot(67,71,2.8,ink)+line('M73 64Q79 72 72 81',ink,1.8)+dot(90,52,4,white,ink,1.6);break
+  case 'tree':badge=line('M66 88L88 61M80 72H93',ink,7)+line('M66 88L88 61M80 72H93','#b57340',3)+leaf+spin(leaf,65,88,63)+spin(leaf,-65,77,73)+dot(85,77,5,'#c567bf',ink);break
+  case 'cloth':badge=path('M61 80Q57 67 67 61L85 55Q94 54 95 69L83 82Q77 90 61 80Z','#a855ca')+oval(69,76,10,9,'#ecbfff',ink)+line('M69 76Q62 77 68 72Q76 70 75 79M72 61Q81 62 85 73',ink,2);break
+  case 'scroll':badge=spin(paper+path('M64 54H93V61H64ZM64 82H93V89H64Z',gold),16,78,70);break
+  case 'thread':badge=path('M63 59H86V65H83V80H86V86H63V80H66V65H63Z',gold)+path('M64 65H84V80H64Z',pink)+line('M66 70H82M66 75H82',white,2)+line('M81 86L94 55',ink,3)+oval(93,57,3,5,white,ink,1.6);break
+  case 'letter':badge=spin(path('M59 60H94V83H59Z',white)+path('M59 60L76 74L94 60Z','#f5daab')+dot(76,73,4.5,red,ink,1.5),-10,76,72);break
+ }
+ function pairLamb(){return oval(62,71,6,4,white,ink)+oval(90,71,6,4,white,ink)}
+ return '<svg viewBox="-1 -1 102 102" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">'+back+body+head+top+face+'<g transform="translate(16 16) scale(.83)">'+badge+'</g></svg>'
 }
 
 
@@ -4145,17 +4189,61 @@ async function schoolFirebase(){
  }
  await authSDK.setPersistence(auth,authSDK.browserSessionPersistence)
  await auth.authStateReady()
- return {dbSDK,db,auth,login:async(anonymous=false)=>{
+ let pendingGuest
+ const guest=()=>pendingGuest??=(authSDK.signInAnonymously(auth).then(r=>r.user).finally(()=>{pendingGuest=null}))
+ return {dbSDK,db,auth,guest,login:async(anonymous=false)=>{
    if(auth.currentUser&&auth.currentUser.isAnonymous===anonymous)return auth.currentUser
-   if(anonymous)return (await authSDK.signInAnonymously(auth)).user
+   if(anonymous)return guest()
    const provider=new authSDK.GoogleAuthProvider()
    provider.setCustomParameters({prompt:'select_account'})
    return (await authSDK.signInWithPopup(auth,provider)).user
  },logout:()=>authSDK.signOut(auth)}
 }
+// A selection is temporary, independent of admission and never contains a nickname.
+function previewChoice(api,code,onError){
+ const {db,dbSDK:{ref,set,onValue,onDisconnect,remove,serverTimestamp}}=api
+ let choice=null,target,connected=false,closed=false,starting=false,disconnect,again=false
+ async function publish(){
+   if(closed||!connected||!choice)return
+   if(starting){again=true;return}
+   starting=true
+   try{
+     const user=api.auth.currentUser||await api.guest()
+     if(closed||!connected)return
+     if(!target){
+       target=ref(db,'lessons/'+code+'/picks/'+user.uid)
+       disconnect=onDisconnect(target)
+       await disconnect.remove()
+     }
+     if(!closed&&connected)await set(target,{avatar:choice,at:serverTimestamp()})
+   }catch{
+     target=null
+     if(!closed)onError()
+   }finally{
+     starting=false
+     if(again){again=false;publish()}
+   }
+ }
+ const off=onValue(ref(db,'.info/connected'),s=>{
+   connected=!!s.val()
+   if(!connected)target=null
+   else publish()
+ })
+ const pulse=setInterval(publish,15000)
+ function stop(){
+   if(closed)return
+   closed=true;clearInterval(pulse);off();window.removeEventListener('pagehide',stop)
+   if(target){
+     const previous=disconnect
+     remove(target).then(()=>previous.cancel()).catch(()=>{})
+   }
+ }
+ window.addEventListener('pagehide',stop)
+ return {choose(key){choice=key;publish()},stop}
+}
 function watchPetHints(api,code,render){
  const {db,dbSDK:{ref,onValue}}=api
- return onValue(ref(db,'lessons/'+code+'/petHints'),s=>render(s.val()||{}),()=>render({}))
+ return onValue(ref(db,'lessons/'+code+'/petHints'),s=>render(s.val()||{},true),()=>render({},false))
 }
 async function firebaseHost(api,title,show,notice){
  const {db,dbSDK:{ref,set,update,get,onValue,onChildAdded,onChildChanged,onChildRemoved}}=api
@@ -4169,6 +4257,25 @@ async function firebaseHost(api,title,show,notice){
  if(!l||l.until<=Date.now()||l.phase==='closed')l=makeClass(classCode(8),title)
  const code=l.code,path='lessons/'+code,at=k=>ref(db,path+'/'+k)
  const meta=()=>({title:l.title,until:l.until,locked:l.locked})
+ let drafts={},serverOffset=0,expiry
+ // Publish counts only. Never give a waiting browser access to other users' records.
+ function currentHints(){
+   const hints=petHints(l)
+   for(const [uid,{avatar,at}] of Object.entries(drafts)){
+     if(at+45000<=Date.now()+serverOffset||!validPet(avatar)||l.members.some(u=>u.id===uid))continue
+     const h=hints[avatar]??={used:false,next:0}
+     h.pending=(h.pending||0)+1
+   }
+   return hints
+ }
+ function updateDrafts(){
+   clearTimeout(expiry)
+   if(stopped)return
+   const now=Date.now()+serverOffset
+   const next=Math.min(...Object.values(drafts).map(x=>x.at+45000-now).filter(ms=>ms>0))
+   if(Number.isFinite(next))expiry=setTimeout(updateDrafts,next+10)
+   set(at('petHints'),currentHints()).catch(failure)
+ }
  const rooms={active:code,[path+'/views']:null,[path+'/meta']:meta(),[path+'/petHints']:petHints(l),[path+'/lease']:session,[path+'/private']:JSON.stringify(l)}
  if(prior&&prior!==code&&checkCode(prior))rooms['lessons/'+prior]=null
  await update(root,rooms)
@@ -4178,7 +4285,7 @@ async function firebaseHost(api,title,show,notice){
  function flush(){
    clearTimeout(saving);saving=null
    if(stopped||l.phase==='closed')return
-   const batch={...changes,private:JSON.stringify(l),meta:meta(),petHints:petHints(l)}
+   const batch={...changes,private:JSON.stringify(l),meta:meta(),petHints:currentHints()}
    changes={}
    update(ref(db,path),batch).catch(failure)
  }
@@ -4186,7 +4293,7 @@ async function firebaseHost(api,title,show,notice){
    if(!saving)saving=setTimeout(flush,40)
  }
  function dispose(){
-   stopped=true;clearInterval(ticker);clearTimeout(saving)
+   stopped=true;clearInterval(ticker);clearTimeout(saving);clearTimeout(expiry)
    off.forEach(fn=>fn());window.removeEventListener('pagehide',flush)
  }
  const room=classroomService(l,f=>{
@@ -4222,6 +4329,8 @@ async function firebaseHost(api,title,show,notice){
    c.last=x.nonce
    try{c.channel.message(safePacket(x.body))}catch{}
  }
+ off.push(onValue(ref(db,'.info/serverTimeOffset'),s=>{serverOffset=s.val()||0}),
+   onValue(at('picks'),s=>{drafts=s.val()||{};updateDrafts()},failure))
  off.push(onValue(at('lease'),s=>{
    if(s.val()!==session&&!stopped){dispose();show({replaced:true})}
  },failure))
@@ -4311,7 +4420,7 @@ function launchOnline(){
  const read=k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}}
  const restored=read(classCache)
  let frame,wire,deadline=0,selected=new Set(),mode='choose',filter='all',query='',rotation=0,projecting=false
- let chosenPet=null,autoName=null,hints={},stopHints=null,watchCode=''
+ let preview=null,chosenPet=null,autoName=null,hints={},stopHints=null,watchCode=''
  let opts={base:50,seconds:45,coach:true},sent=false,focusSeat=-1
  const isHost=()=>frame?.role==='teacher'
  const entryBtn=(op,label,style='gold',off=false)=>button('edu-'+op,label,style,off?'disabled':'')
@@ -4358,14 +4467,14 @@ function launchOnline(){
    wire?.stop();window.history.replaceState(null,'',inTeacher?teacherURL:root);location.reload()
  }
  function studentIcons(){
-   return '<fieldset class="petBox"><legend>選擇頭像 <small id="petName">匿名必選</small></legend><p class="petHint">點圖帶入別名，可自行修改。灰色仍可選，重名自動編號。</p><div class="petList">'+
-     classPets.map(([id,label],i)=>button('edu-pet:'+i,classPet(id),'petOption','aria-label="'+label+'" aria-pressed="'+(chosenPet===id)+'"')).join('')+
+   return '<fieldset class="petBox"><legend>聖經人物頭像 <small id="petName">匿名必選</small></legend><p class="petHint">點圖會帶入別名並即時通知同學。灰色代表有人暫選或已使用，仍可選，重名自動編號。</p><div class="petList">'+
+     classPets.map(([id,label],i)=>button('edu-pet:'+i,classPet(id)+'<span class="portraitName">'+label+'</span>','petOption','aria-label="'+label+'" aria-pressed="'+(chosenPet===id)+'"')).join('')+
      '</div></fieldset><div class="entryError" id="entryError" role="alert"></div>'
  }
  function showEntry(){
    const title=inTeacher?'老師主控台':'學生報到'
    const fields=inTeacher?'<label>課堂名稱<input id="lessonTitle" maxlength="16" value="台灣十六張實戰課"></label>':
-    '<label>課堂代碼<input id="classCode" maxlength="8" autocapitalize="characters" placeholder="老師提供的 8 碼" value="'+(checkCode(landingCode)?landingCode:'')+'"></label><label><span>別名 <small>'+(cloud?'匿名必填':'必填')+'</small></span><input id="classNick" maxlength="10" placeholder="例如 小熊、08 小林" autocomplete="off"></label>'+(cloud?studentIcons():'')
+    '<label>課堂代碼<input id="classCode" maxlength="8" autocapitalize="characters" placeholder="老師提供的 8 碼" value="'+(checkCode(landingCode)?landingCode:'')+'"></label><label><span>別名 <small>'+(cloud?'匿名必填':'必填')+'</small></span><input id="classNick" maxlength="10" placeholder="例如 大衛、08 小林" autocomplete="off"></label>'+(cloud?studentIcons():'')
    const guest=inTeacher?'建立測試教室':'報到，等待老師分桌'
    const hero='<div class="heroClass"><div class="windTiles">'+[108,112,116,120].map(n=>tile(n)).join('')+'</div>'+headline('台灣十六張　／　課堂版','麻將教室')+'<p>'+(inTeacher?'一桌四席，最多 30 位同學。<br>點名上桌，其他同學可一起觀戰。':'跟著老師抓位、出牌。<br>輪到觀戰時，練習從海底看牌路。')+'</p></div>'
    put('<div class="entryClass'+(!inTeacher&&cloud?' studentEntry':'')+'">'+hero+'<section class="lessonCard"><h2>'+title+'</h2>'+fields+
@@ -4394,10 +4503,11 @@ function launchOnline(){
  function paintHints(){
    if(!$('classNick'))return
    el.querySelectorAll('.petOption').forEach((option,i)=>{
-     const [id,label]=classPets[i],used=!!hints[id]?.used,active=chosenPet===id
+     const [id,label]=classPets[i],active=chosenPet===id
+     const used=!!hints[id]?.used||(hints[id]?.pending||0)>(active?1:0)
      option.classList.toggle('usedPet',used)
      option.setAttribute('aria-pressed',String(active))
-     option.title=label+(used?'（有人使用，仍可選）':'')
+     option.title=label+(used?(hints[id]?.used?'（已使用，仍可選）':'（有人暫選，仍可選）'):'')
      option.setAttribute('aria-label',option.title)
      if(active&&autoName!==null&&$('classNick').value===autoName){
        autoName=numberedAlias(label,hints[id]?.next||0)
@@ -4409,15 +4519,24 @@ function launchOnline(){
    if(!api||inTeacher||!$('classCode'))return
    const code=$('classCode').value.trim().toUpperCase()
    if(code===watchCode&&stopHints){paintHints();return}
-   stopHints?.();stopHints=null;watchCode=code;hints={};paintHints()
-   if(checkCode(code))stopHints=watchPetHints(api,code,data=>{
-     if(watchCode===code){hints=data;paintHints()}
+   stopHints?.();stopHints=null;preview?.stop();preview=null;watchCode=code;hints={};paintHints()
+   if(checkCode(code))stopHints=watchPetHints(api,code,(data,available)=>{
+     if(watchCode!==code)return
+     if(available&&!preview){
+       preview=previewChoice(api,code,()=>{
+         if($('entryError'))$('entryError').textContent='暫選未同步，請確認教室已開放及網路連線。'
+       })
+       if(chosenPet)preview.choose(chosenPet)
+     }
+     if(!available){preview?.stop();preview=null}
+     hints=data;paintHints()
    })
  }
  function pickIcon(i){
    if(inTeacher||!$('petName')||!classPets[i])return
    const [id,label]=classPets[i]
    chosenPet=id
+   preview?.choose(id)
    $('petName').textContent='已選 '+label
    $('entryError').textContent=''
    autoName=label
@@ -4446,6 +4565,7 @@ function launchOnline(){
    }
    authBusy=true
    try{
+     if(!anonymous){preview?.stop();preview=null}
      const user=await api.login(anonymous)
      connecting()
      if(inTeacher){
@@ -4459,6 +4579,7 @@ function launchOnline(){
    }catch(e){
      const msg=e.code==='auth/popup-closed-by-user'?'已取消登入':e.code==='auth/popup-blocked'?'請允許彈出式視窗，或改用 Chrome / Safari':e.message.includes('找不到這堂課')?e.message:inTeacher?'請確認使用指定的老師帳號登入':'登入失敗，請檢查網路後重試'
      if(!inTeacher)sessionStorage.removeItem('qt.school.entered.'+code)
+     preview?.stop();preview=null;stopHints?.();stopHints=null
      showEntry()
      if(!inTeacher){
        $('classCode').value=code;connectHints()
@@ -4493,6 +4614,7 @@ function launchOnline(){
    connecting();wire=guestStudent(code,id,nick,receive,notice)
  }
  function receive(f){
+   if(preview){preview.stop();preview=null}
    if(f.mask)return maskHands()
    if(f.error){
      sent=busy=false
@@ -4641,7 +4763,7 @@ function launchOnline(){
     case 'pet':return pickIcon(n)
     case 'anon':if(cloud&&!inTeacher)return signInClass(true);return
     case 'google':return signInClass()
-    case 'logout':return api.logout().then(()=>{notice('');showEntry()})
+    case 'logout':preview?.stop();preview=null;stopHints?.();stopHints=null;chosenPet=null;autoName=null;return api.logout().then(()=>{notice('');showEntry()})
     case 'create':case 'join':if(!cloud)return joinClass();return
     case 'resume':if(!cloud)return hostRoom(restored);return
     case 'out':return openDialog('離開課堂？','<p>重新報到可回到原位，離線期間超時由電腦出牌。</p>'+big('back','確定離開','major'))
