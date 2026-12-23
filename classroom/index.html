@@ -637,6 +637,20 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 .atDesk footer span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .atDesk footer span:last-child{white-space:nowrap}
 @media(max-width:720px){.atDesk footer span:last-child{display:none}}
+.handSwitch,.handNotice{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#e6f2ec;background:#092f2b;border:1px solid #a4d5bc69;border-radius:12px;min-height:52px;padding:11px 15px;margin:0 0 15px}
+.handSwitch{width:100%;justify-content:flex-start;white-space:normal;text-align:left}
+#consolePane .handSwitch{margin-bottom:2px}
+.handSwitch b{margin-left:auto;white-space:nowrap;font-size:16px}
+.handSwitch i{display:block;flex:none;width:43px;height:25px;padding:3px;border-radius:15px;background:#60807b}
+.handSwitch i:after{content:"";display:block;width:19px;height:19px;border-radius:50%;background:white}
+.handSwitch[aria-checked=true],.handNotice{color:#ffdf93;border-color:#e9bf67;background:#473c23}
+.handSwitch[aria-checked=true] i{background:#ffda83}
+.handSwitch[aria-checked=true] i:after{background:#44320c;transform:translateX(18px)}
+.handSpread{container-type:inline-size;display:flex;flex-wrap:wrap;gap:6px 3px;align-items:center;border-top:1px solid #eac57966;border-bottom:1px solid #eac57966;padding:12px 0 14px;margin-top:10px}
+.handSpread .tile{--w:clamp(25px,calc((100cqw - 25px)/9),47px)}
+.handSpread~.pubTiles:before{content:"海底";align-self:center;color:#b7dacb;font-size:16px;margin-right:5px}
+@media(max-width:440px){.handSwitch{font-size:17px;padding:10px;gap:6px}.handSwitch b{font-size:14px}.handNotice{font-size:17px}}
+@media(min-width:970px){#school>.handSwitch{width:min(420px,100%);margin-left:auto}}
 </style>
 </head>
 <body class="learning">
@@ -3583,7 +3597,7 @@ function roomView(r,uid,now=Date.now()){
 
 const classPhases=['lobby','draw','reveal','play','result','closed']
 function makeClass(code,title,now=Date.now()){
- return {code,title:classText(title)||'十六張實戰課',members:[],phase:'lobby',locked:false,handNo:0,rev:1,created:now,until:now+6*3600000}
+ return {code,title:classText(title)||'十六張實戰課',members:[],showHands:false,phase:'lobby',locked:false,handNo:0,rev:1,created:now,until:now+6*3600000}
 }
 function classText(s){
  return typeof s==='string'?s.replace(/[^a-zA-Z0-9\u3400-\u9fff _-]/g,'').trim().slice(0,16):''
@@ -3635,7 +3649,7 @@ function checkEnd(l){
  }
 }
 function clearLessonHand(l){
- l.phase='lobby';l.room=null;l.draw=null;l.deadline=0
+ l.phase='lobby';l.showHands=false;l.room=null;l.draw=null;l.deadline=0
  for(const p of l.members)if(p.role!=='wait')assign(p,'wait')
 }
 function teach(l,x,now=Date.now(),rng=Math.random){
@@ -3643,12 +3657,17 @@ function teach(l,x,now=Date.now(),rng=Math.random){
  const p=studentAt(l,x.n)
  switch(x.op){
   case 'lock':l.locked=!l.locked;break
+  case 'showHands':
+    requirePhase(l,'play','result')
+    if(x.handNo!==l.handNo||typeof x.enabled!=='boolean')throw Error('本手已結束，請重新操作')
+    l.showHands=x.enabled
+    break
   case 'start':{
     requirePhase(l,'lobby','result')
     const a=x.numbers
     if(!Array.isArray(a)||!a.length||a.length>4||new Set(a).size!==a.length)throw Error('請選 1 至 4 位學生')
     if(a.some(n=>!studentAt(l,n)?.online))throw Error('所選同學已離線，請重新選取')
-    l.room=null;l.handNo++
+    l.room=null;l.showHands=false;l.handNo++
     for(const u of l.members){
       if(a.includes(u.n))assign(u,'seat')
       else if(u.role==='seat')assign(u,'watch')
@@ -3724,7 +3743,14 @@ function lessonFrame(l,u,now=Date.now()){
    if(u.role==='seat'){
      const mine=roomView(l.room,u.n,now)
      f.v=mine.v;f.labels=mine.names;f.seq=mine.seq
-   }else f.board=publicBoard(l)
+   }else if(u.role==='watch'||u.role==='teacher'){
+     f.board=publicBoard(l)
+     // This optional field exists only on authorized spectator screens.
+     if(l.showHands===true)f.openHands=l.room.g.players.map(p=>({
+       tiles:sorted(p.hand),
+       kongs:p.melds.filter(m=>m.type==='concealed').map(m=>m.ids.slice())
+     }))
+   }
  }
  return f
 }
@@ -3742,10 +3768,11 @@ function classroomService(l,teacher,rng,save=()=>{},now=Date.now){
  for(const u of l.members)u.online=false
  function status(){save(l);teacher(teacherFrame(l,now()))}
  function push(u,c){c.send(lessonFrame(l,u,now()))}
- function broadcast(){
+ function broadcast(watchOnly=false){
    status()
    for(const [id,c] of links){
      const u=l.members.find(u=>u.id===id)
+     if(watchOnly&&u?.role!=='watch')continue
      if(u)push(u,c)
      else c.send({closed:true})
    }
@@ -3777,7 +3804,7 @@ function classroomService(l,teacher,rng,save=()=>{},now=Date.now){
      }
    }
  }
- return {connect,refresh:status,tick,control(x){tick();teach(l,x,now(),rng);broadcast()}}
+ return {connect,refresh:status,tick,control(x){tick();teach(l,x,now(),rng);broadcast(x.op==='showHands')}}
 }
 
 
@@ -3907,7 +3934,7 @@ async function firebaseHost(api,title,show,notice){
  if(!l||l.until<=Date.now()||l.phase==='closed')l=makeClass(classCode(8),title)
  const code=l.code,path='lessons/'+code,at=k=>ref(db,path+'/'+k)
  const meta=()=>({title:l.title,until:l.until,locked:l.locked})
- const rooms={active:code,[path+'/meta']:meta(),[path+'/lease']:session,[path+'/private']:JSON.stringify(l)}
+ const rooms={active:code,[path+'/views']:null,[path+'/meta']:meta(),[path+'/lease']:session,[path+'/private']:JSON.stringify(l)}
  if(prior&&prior!==code&&checkCode(prior))rooms['lessons/'+prior]=null
  await update(root,rooms)
  const clients=new Map(),off=[]
@@ -3969,7 +3996,10 @@ async function firebaseHost(api,title,show,notice){
  off.push(onChildAdded(at('online'),register,failure),onChildChanged(at('online'),register,failure))
  off.push(onChildRemoved(at('online'),s=>{
    const c=clients.get(s.key)
-   if(c&&c.sid===s.val().sid){c.channel.drop();clients.delete(s.key)}
+   if(c&&c.sid===s.val().sid){
+     changes['views/'+s.key]=null
+     c.channel.drop();clients.delete(s.key)
+   }
  }))
  off.push(onChildAdded(at('requests'),request,failure),onChildChanged(at('requests'),request,failure))
  ticker=setInterval(()=>{if(!stopped&&connected)room.tick()},300)
@@ -4015,14 +4045,15 @@ async function firebaseStudent(api,code,nick,show,notice){
    else if(!s.exists())get(meta).then(m=>{if(m.exists()&&!stopped)announce()}).catch(()=>{})
  },fail))
  off.push(onValue(mine,s=>{
-   if(!s.exists()||stopped)return
+   if(stopped)return
+   if(!s.exists()){if(ready)show({mask:true});return}
    const f=safePacket(s.val())
    if(f.sid!==sid)return
    ready=true;notice('');show(f)
  },fail))
  off.push(onValue(ref(db,'.info/connected'),s=>{
    if(stopped)return
-   if(s.val()){if(ready)notice('');announce()}
+   if(s.val()){if(ready){notice('');set(req,{sid,body:'{"op":"sync"}',nonce:classCode(12)}).catch(()=>{})}announce()}
    else notice('正在連接教室…')
  }))
  watch=setTimeout(()=>{if(!ready&&!stopped)notice('等待老師主控台連線，請先保留分頁')},12000)
@@ -4055,7 +4086,14 @@ function launchOnline(){
  const timeTag=()=>'<b data-clock>'+countdown()+'</b>'
  const headline=(top,title)=>'<small class="eyeline">'+esc(top)+'</small><h2>'+esc(title)+'</h2>'
  const roomLink=()=>studentLink(frame.code)
+ function maskHands(){
+   if(frame?.role==='watch'&&frame.openHands){
+     delete frame.openHands
+     observer()
+   }
+ }
  function notice(msg){
+   if(msg)maskHands()
    $('schoolStatus').textContent=msg
    $('schoolStatus').hidden=!msg
  }
@@ -4153,6 +4191,7 @@ function launchOnline(){
    connecting();wire=guestStudent(code,id,nick,receive,notice)
  }
  function receive(f){
+   if(f.mask)return maskHands()
    if(f.error){
      sent=busy=false
      if(f.denied)return finish(f.error)
@@ -4195,6 +4234,22 @@ function launchOnline(){
    const cards=f.picks.map((s,i)=>entryBtn('pick:'+i,(done?tile(108+4*f.faces[i]):'<i class="wallBack">雀</i>')+'<span>'+(done?esc(f.names[f.faces[i]]):s==='mine'?'我的':s==='taken'?'已選':'第 '+(i+1)+' 張')+'</span>','drawWind '+s,!player||done||mine>=0||s!=='free')).join('')
    put('<section class="lessonCard centered drawPage">'+headline(f.title+'　·　第 '+f.handNo+' 手',text)+'<div class="drawGrid">'+cards+'</div><p>'+timeTag()+'　'+(done?'東位起莊，準備發牌':'時間到由電腦代抓')+'</p></section>',entryBtn('out','離開','glass'))
  }
+ function handSwitch(){
+   const on=!!frame.openHands
+   return button('edu-expose','<span>觀戰顯示全桌底牌</span><b>'+(on?'已開啟':'已關閉')+'</b><i aria-hidden="true"></i>',
+     'handSwitch','role="switch" aria-label="觀戰顯示全桌底牌" aria-checked="'+on+'"')
+ }
+ function exposedTiles(i){
+   const exposed=frame.openHands?.[i]
+   if(!exposed)return ''
+   return '<div class="handSpread" aria-label="'+winds[i]+'位底牌">'+exposed.tiles.map(id=>tile(id)).join('')+'</div>'
+ }
+ function observerMelds(i,p){
+   const exposed=frame.openHands?.[i]
+   if(!exposed)return melds(p)
+   let k=0
+   return melds({melds:p.melds.map(m=>m.type==='concealed'?{...m,ids:exposed.kongs[k++]||[]}:m)})
+ }
  function dashboard(){
    const f=frame,list=f.list,online=list.filter(p=>p.online)
    const total=role=>online.filter(p=>p.role===role).length
@@ -4227,7 +4282,7 @@ function launchOnline(){
      if(f.names)panel+='<div class="seatChips">'+places+'</div>'
      if(f.board){
        const b=f.board
-       panel+='<p>'+(b.result?resultLine():('剩 '+b.remaining+' 張 · '+(b.phase==='turn'?esc(f.names[b.turn])+' 出牌':'等待叫牌')))+'</p>'+big('project','查看公開牌桌','glass')
+       panel+='<p>'+(b.result?resultLine():('剩 '+b.remaining+' 張 · '+(b.phase==='turn'?esc(f.names[b.turn])+' 出牌':'等待叫牌')))+'</p>'+handSwitch()+big('project','查看公開牌桌','glass')
      }
      panel+=big('all','待命同學全部觀戰','soft',!total('wait'))
      if(can)panel+=big('mode',mode==='choose'?'改為指定觀戰':'改為挑選下一手','glass')
@@ -4264,10 +4319,11 @@ function launchOnline(){
    const desc=ev=>(ev.i>=0?winds[ev.i]+'位 ':'')+ev.text.replace(/你|上家|對家|下家/g,t=>winds[seats.indexOf(t)]+'位')+(ev.id!=null?name(ev.id):'')
    const sections=[0,1,2,3].map(j=>{
      const i=(j+rotation)%4,p=b.players[i]
-     return '<section class="riverView '+(b.turn===i&&!b.result?'highlight':'')+'"><div class="between"><strong>'+seatTitle(i)+'</strong><span>手牌 '+p.size+' 張 '+(b.result?' · '+signed(b.result.delta[i])+' 分':'')+'</span>'+entryBtn('sea:'+i,'放大','glass')+'</div><div class="openMelds">'+melds(p)+' '+p.flowers.map(name).join(' ')+'</div><div class="pubTiles">'+(discards(i)||'<small>尚未打牌</small>')+'</div></section>'
+     return '<section class="riverView '+(b.turn===i&&!b.result?'highlight':'')+'"><div class="between"><strong>'+seatTitle(i)+'</strong><span>手牌 '+p.size+' 張 '+(b.result?' · '+signed(b.result.delta[i])+' 分':'')+'</span>'+entryBtn('sea:'+i,'放大','glass')+'</div>'+exposedTiles(i)+'<div class="openMelds">'+observerMelds(i,p)+' '+p.flowers.map(name).join(' ')+'</div><div class="pubTiles">'+(discards(i)||'<small>尚未打牌</small>')+'</div></section>'
    }).join('')
    const intro='<div class="publicTop"><div>'+headline('第 1 桌　／　第 '+f.handNo+' 手　／　公開觀戰',b.result?resultLine():desc(latest))+'</div><div class="row"><b>剩 '+b.remaining+' 張</b>'+(b.result?'':timeTag())+'</div></div>'
-   put(intro+'<div class="publicGrid">'+sections+'</div><div class="endBar">'+entryBtn('rotate','切換觀察順序','glass')+entryBtn('events','出牌紀錄','glass')+'</div>',
+   const visibility=isHost()?handSwitch():f.openHands?'<div class="handNotice" role="status">老師已開放四家底牌</div>':''
+   put(intro+visibility+'<div class="publicGrid">'+sections+'</div><div class="endBar">'+entryBtn('rotate','切換觀察順序','glass')+entryBtn('events','出牌紀錄','glass')+'</div>',
      isHost()?entryBtn('console','回主控台'):entryBtn('out','離開','glass'))
    if(modal.open&&focusSeat>=0)publicDetail(focusSeat)
    if(modal.open&&focusSeat===-2)openDialog('公開紀錄',b.events.slice().reverse().map(e=>'<div class="line">'+esc(desc(e))+'</div>').join(''))
@@ -4308,6 +4364,9 @@ function launchOnline(){
     }
     case 'qr':return showQR()
     case 'copy':return navigator.clipboard.writeText(roomLink()).then(()=>{if(modal.open)dismiss();note('已複製學生報到連結')}).catch(()=>openDialog('長按複製連結','<p style="word-break:break-all">'+esc(roomLink())+'</p>'))
+    case 'expose':
+     if(frame.board)send({op:'showHands',enabled:!frame.openHands,handNo:frame.handNo})
+     return
     case 'project':projecting=true;return observer()
     case 'console':projecting=false;return dashboard()
     case 'all':case 'lock':return send({op})
