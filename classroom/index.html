@@ -660,7 +660,7 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 .petBox{border:0;padding:0;margin:12px 0 0;min-width:0}
 .petBox legend{font-weight:bold;font-size:19px;padding:0;margin-bottom:6px}
 .entryClass.studentEntry .lessonCard .petHint{font-size:16px;line-height:1.4;color:#425e53;margin:0 0 8px}
-.petList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.petList{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .petOption.usedPet .classPet{filter:grayscale(1);opacity:.58}
 .petOption{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px;border:2px solid transparent;border-radius:15px;position:relative;background:#e6eee4;color:#153f35}
 .portraitName{font-size:17px;line-height:1.35;letter-spacing:0;white-space:nowrap;font-weight:700}
@@ -713,6 +713,54 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 #school .openChrome{display:block;padding:14px;background:#ffde85;color:#143a32;margin:18px auto;border-radius:14px;font-weight:800;font-size:21px}
 #externalLink{width:100%;font-size:17px;padding:10px}
 @media(max-width:480px){.atDesk #nav button{padding-inline:6px}.learning #nav{gap:4px}.atDesk #nav{gap:3px}}
+
+/* Classroom statistics and student ranking */
+.classRow{display:grid;grid-template-columns:100%;gap:10px;align-content:start;white-space:normal;padding:13px}
+.rosterHead,.rosterCash,.rosterStats,#endActions,.restartActions{display:flex;align-items:center;gap:8px}
+.rosterHead>span:not(.classPet){flex:1;white-space:nowrap}
+.rosterHead strong{font-size:19px}
+.rosterHead b{white-space:nowrap}
+.rosterCash,.rosterStats{justify-content:space-between;color:#c0dfd2;font-size:16px;font-weight:500}
+.rosterCash{border-top:1px solid #d0e9db38;padding-top:8px;flex-wrap:wrap}
+.rosterCash strong,.rosterStats strong{font-size:19px;line-height:1.45;color:#fff7dd;font-variant-numeric:tabular-nums}
+.rosterCash>span:last-child{text-align:right}
+.rosterStats>span{text-align:center;flex:1}
+.rosterStats>span+span{border-left:1px solid #a7d6c440}
+.rosterCash .netValue.plus{color:#91f5be}
+.rosterCash .netValue.minus{color:#ffb5a4}
+.netValue.plus{color:#006b4b}.netValue.minus{color:#ab3421}
+#endActions{flex-wrap:wrap}
+.restartBtn{background:#572d2b;color:#ffdfcf;border:1px solid #f3a082}
+.restartConfirm{color:#fff;background:#9e3725}
+.restartActions{justify-content:flex-end;margin-top:18px}
+.restartOptions{border:0;padding:0;margin:16px 0}
+.restartOptions legend{font-size:18px;font-weight:bold}
+#content .restartOptions label{display:flex;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:10px;margin-top:10px;border-radius:12px;padding:14px;border:2px solid #cbd6c9;cursor:pointer;font-size:17px;line-height:1.5}
+#content .restartOptions label:has(:checked){background:#e0f2e8;border-color:#236852}
+.restartOptions input{width:21px;height:21px;flex:none;accent-color:#17604c}
+.restartOptions b{display:block;font-size:19px}
+.newRoomCode{text-align:center;letter-spacing:3px}
+#rankingList{font-size:17px;font-variant-numeric:tabular-nums}
+#rankingList .rankingDate{font-size:18px;color:#135943;font-weight:bold;margin:10px 0 4px}
+#rankingList .rankNote{font-size:16px;margin:0 0 12px;line-height:1.45;color:#475e54}
+.rankLine{display:flex;align-items:center;gap:10px;padding:12px 6px;border-bottom:1px solid #cbd6c9}
+.rankLine.mine{background:#d9efdf;border-radius:10px}
+.place{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ebe7d9;font-size:17px;color:#385248;flex:none}
+.place1{background:#ffce52;color:#674200}.place2{background:#cddde8;color:#314256}.place3{background:#eac1a4;color:#6a3c20}
+.rankStudent{flex:1;display:flex;gap:4px;flex-wrap:wrap;justify-content:space-between;font-size:19px;min-width:0;overflow-wrap:anywhere}
+.rankStudent span{width:100%;font-size:16px;color:#425e54}
+.rankStudent .netValue{white-space:nowrap;margin-left:auto}
+@media(max-width:560px){
+ .rankLine{gap:5px;padding:10px 2px}
+ .rankStudent{font-size:17px}.rankStudent span{font-size:15px}
+ .place{width:26px;height:26px;font-size:16px}
+ .rankAvatar{width:30px;height:30px}
+ .learning #nav button,.atDesk #nav button{font-size:16px;padding-inline:6px}
+ #roster{max-height:55dvh}
+}
+@media(max-width:410px){.atDesk header .logo,.learning header .logo{display:none}.atDesk header h1,.learning header h1{font-size:17px}}
+@media(max-width:365px){.atDesk header h1,.learning header h1{display:none}.atDesk #nav,.learning #nav{margin-left:auto}}
+
 </style>
 </head>
 <body class="learning">
@@ -3886,6 +3934,28 @@ function restoreNames(l){
    seen.add(aliasKey(p.nick))
  }
 }
+// Use the settlement date in Taiwan, independently of the viewer's local timezone.
+function dailyStats(user,now){
+ const day=twDay(now)
+ if(user?.daily?.day===day)return user.daily
+ const daily={day,played:0,wins:0,net:0}
+ // Migrate accounts from before daily counters were stored.
+ if(!user?.daily)for(const hand of user?.history||[]){
+   if(!Number.isFinite(hand.at)||twDay(hand.at)!==day)continue
+   daily.played++;daily.net+=hand.delta
+   if(hand.outcome==='自摸'||hand.outcome==='胡牌')daily.wins++
+ }
+ return daily
+}
+function classRanking(l,now=Date.now()){
+ const rows=l.members.map(u=>{
+   const {played,wins,net}=dailyStats(u,now)
+   return {n:u.n,nick:u.nick,pet:u.pet||null,played,wins,net}
+ })
+ rows.sort((a,b)=>Number(!!b.played)-Number(!!a.played)||b.net-a.net||a.n-b.n)
+ rows.forEach((r,i)=>{r.rank=!r.played?0:i&&r.net===rows[i-1].net?rows[i-1].rank:i+1})
+ return {day:twDay(now),rows}
+}
 function enroll(l,id,nick,now=Date.now(),pet=null,account=null){
  if(pet!==null&&(!validPet(pet)||!anonymousAlias(nick)))throw Error('請輸入別名並選擇頭像')
  if(l.phase==='closed'||l.until<=now)throw Error('這堂課已結束')
@@ -3899,10 +3969,11 @@ function enroll(l,id,nick,now=Date.now(),pet=null,account=null){
    if(l.members.some(p=>aliasKey(p.nick)===aliasKey(title)))throw Error(aliasTaken)
    l.lastNumber=Math.max(l.lastNumber||0,...l.members.map(p=>p.n))+1
    u={id,n:l.lastNumber,nick:title,pet,role:'wait',hands:0,joined:now,version:0,ack:0,
-     persistent:!!account,coins:account?.coins??2000,played:account?.played||0,wins:account?.wins||0,history:account?.history||[]}
+     persistent:!!account,daily:dailyStats(account,now),coins:account?.coins??2000,played:account?.played||0,wins:account?.wins||0,history:account?.history||[]}
    l.members.push(u)
  }
  // Returning students keep the exact identity already reserved for this lesson.
+ u.daily=dailyStats(u,now)
  u.coins??=2000;u.played??=0;u.wins??=0;u.history??=[]
  if(account)u.persistent=true
  delete u.releaseAt
@@ -3941,7 +4012,7 @@ function startLessonHand(l,now,rng){
  const people=l.draw.order.map(n=>{
    const p=studentAt(l,n)
    return p?{uid:p.n,nick:p.nick,coins:p.coins,start:p.coins,
-     account:p.persistent?p.id:null,played:p.played,wins:p.wins,history:p.history}:null
+     account:p.persistent?p.id:null,daily:p.daily,played:p.played,wins:p.wins,history:p.history}:null
  })
  if(!people.some(Boolean)){clearLessonHand(l);return}
  const r=newRoom(l.code,people.find(Boolean),{...l.opt,limit:1})
@@ -3959,7 +4030,9 @@ function checkEnd(l,now){
      const member=studentAt(l,seat.uid)||l.members.find(u=>seat.account&&u.id===seat.account)
      const record={at:now,base:l.opt.base,unit:l.room.opt.unit,delta:result.delta[i],balance:seat.coins,
        outcome:result.draw?'流局':result.seat===i?(result.from===i?'自摸':'胡牌'):result.from===i?'放槍':'未胡'}
-     const wallet={coins:seat.coins,played:(seat.played||0)+1,wins:(seat.wins||0)+(result.seat===i&&!result.draw?1:0),
+     const prev=dailyStats(seat,now),won=Number(!result.draw&&result.seat===i)
+     const daily={day:prev.day,played:prev.played+1,wins:prev.wins+won,net:prev.net+record.delta}
+     const wallet={daily,coins:seat.coins,played:(seat.played||0)+1,wins:(seat.wins||0)+won,
        history:[record,...(seat.history||[])].slice(0,30)}
      if(member){member.hands++;Object.assign(member,wallet)}
      if(seat.account)(l.settlements??={})[seat.account]=wallet
@@ -4060,7 +4133,7 @@ function publicBoard(l){
 }
 function lessonFrame(l,u,now=Date.now()){
  const f={code:l.code,title:l.title,phase:l.phase,handNo:l.handNo,rev:l.rev,role:u.role,n:u.n,nick:u.nick,pet:u.pet,version:u.version}
- if(u.role!=='teacher')f.wallet={coins:u.coins,played:u.played,wins:u.wins,persistent:!!u.persistent,history:u.history}
+ if(u.role!=='teacher')f.wallet={today:dailyStats(u,now).net,coins:u.coins,played:u.played,wins:u.wins,persistent:!!u.persistent,history:u.history}
  if(u.role==='wait'||l.phase==='closed')return f
  f.opt=l.opt
  f.ms=Math.max(0,((l.room?l.room.deadline:l.deadline)||0)-now)
@@ -4092,14 +4165,20 @@ function lessonFrame(l,u,now=Date.now()){
 function teacherFrame(l,now=Date.now()){
  const f=lessonFrame(l,{n:-1,role:'teacher'},now)
  f.locked=l.locked
- f.list=l.members.map(({n,nick,profile,pet,role,online,joined,hands,version,ack,persistent,coins})=>({n,nick,profile,pet,role,online,joined,hands,persistent,coins,confirmed:version===ack}))
+ f.ranking=classRanking(l,now)
+ f.list=l.members.map(({n,nick,profile,pet,role,online,joined,hands,version,ack,persistent,coins,played,wins,daily,history})=>({
+   n,nick,profile,pet,role,online,joined,hands,persistent,coins:coins??2000,played:played??hands,wins:wins||0,
+   today:dailyStats({daily,history},now).net,confirmed:version===ack
+ }))
  return f
 }
 
 
 
+
 function classroomService(l,teacher,rng,save=()=>{},now=Date.now){
  const links=new Map()
+ let currentDay=twDay(now())
  restoreNames(l)
  for(const u of l.members){u.online=false;u.releaseAt=now()+15000}
  function status(){save(l);teacher(teacherFrame(l,now()))}
@@ -4119,7 +4198,9 @@ function classroomService(l,teacher,rng,save=()=>{},now=Date.now){
  }
  function tick(){
    for(const u of l.members)if(!u.online&&u.releaseAt<=now())release(u.id)
-   if(lessonTick(l,now(),rng))broadcast()
+   const day=twDay(now()),rollover=day!==currentDay
+   currentDay=day
+   if(lessonTick(l,now(),rng)||rollover)broadcast()
  }
  function connect(id,nick,c,pet=null,account=null){
    const u=enroll(l,id,nick,now(),pet,account)
@@ -4269,7 +4350,7 @@ async function schoolFirebase(){
  },logout:()=>authSDK.signOut(auth)}
 }
 // A selection is temporary, independent of admission and never contains a nickname.
-function previewChoice(api,code,onError){
+function previewChoice(api,code,onError,epoch){
  const {db,dbSDK:{ref,set,onValue,onDisconnect,remove,serverTimestamp}}=api
  let choice=null,tag=null,target,connected=false,closed=false,starting=false,disconnect,again=false
  async function publish(){
@@ -4284,7 +4365,7 @@ function previewChoice(api,code,onError){
        disconnect=onDisconnect(target)
        await disconnect.remove()
      }
-     if(!closed&&connected)await set(target,{avatar:choice,tag,at:serverTimestamp()})
+     if(!closed&&connected)await set(target,{avatar:choice,tag,at:serverTimestamp(),...(epoch?{epoch}:{})})
    }catch{
      target=null
      if(!closed)onError()
@@ -4317,25 +4398,32 @@ function watchPetHints(api,code,render){
  const {db,dbSDK:{ref,onValue}}=api
  return onValue(ref(db,'lessons/'+code+'/petHints'),s=>render(s.val()||{},true),()=>render({},false))
 }
-async function firebaseHost(api,title,show,notice){
+async function firebaseHost(api,title,show,notice,restart=null){
  const {db,dbSDK:{ref,set,update,get,onValue,onChildAdded,onChildChanged,onChildRemoved}}=api
  const root=ref(db),active=ref(db,'active'),session=classCode(16)
  const prior=(await get(active)).val()
  const accounts=(await get(ref(db,'classAccounts'))).val()||{}
  const knownMembers=new Set()
  let l
- if(checkCode(prior)){
+ if(restart){
+   if(prior!==restart.code||(await get(ref(db,'lessons/'+prior+'/lease'))).val()!==restart.session)throw Error('主控台已切換')
+   let next=prior
+   if(!restart.keep)while(next===prior)next=classCode(8)
+   l=makeClass(next,title)
+   l.epoch=classCode(16)
+ }else if(checkCode(prior)){
    const raw=(await get(ref(db,'lessons/'+prior+'/private'))).val()
    if(raw)l=JSON.parse(raw)
  }
  if(!l||l.until<=Date.now()||l.phase==='closed')l=makeClass(classCode(8),title)
  const code=l.code,path='lessons/'+code,at=k=>ref(db,path+'/'+k)
- const meta=()=>({title:l.title,until:l.until,locked:l.locked})
+ const generation=l.epoch?{epoch:l.epoch}:{}
+ const meta=()=>({title:l.title,until:l.until,locked:l.locked,...generation})
  let drafts={},serverOffset=0,expiry,owners=new Map()
  // A random selection tag lets the winner recognize their own reservation.
  // Admission is checked against the authenticated UID, never against this public tag.
  function currentHints(){
-   const hints=petHints(l)
+   const hints={...petHints(l),...generation}
    owners=pickOwners(l,drafts,owners,Date.now()+serverOffset)
    l.reservedPets=[...owners.keys()]
    for(const [avatar,o] of owners)hints[avatar]={pending:1,tag:o.tag||'legacy'}
@@ -4349,7 +4437,14 @@ async function firebaseHost(api,title,show,notice){
    if(Number.isFinite(next))expiry=setTimeout(updateDrafts,next+10)
    set(at('petHints'),currentHints()).catch(failure)
  }
- const rooms={active:code,[path+'/views']:null,[path+'/meta']:meta(),[path+'/petHints']:petHints(l),[path+'/lease']:session,[path+'/private']:JSON.stringify(l)}
+ const initial={meta:meta(),petHints:{...petHints(l),...generation},lease:session,private:JSON.stringify(l),ranking:classRanking(l)}
+ // A fresh generation clears students, requests, picks, views and admissions in one write.
+ const rooms={active:code}
+ if(restart)rooms[path]=initial
+ else{
+   rooms[path+'/views']=null
+   for(const [key,value] of Object.entries(initial))rooms[path+'/'+key]=value
+ }
  if(prior&&prior!==code&&checkCode(prior))rooms['lessons/'+prior]=null
  await update(root,rooms)
  const clients=new Map(),off=[]
@@ -4360,13 +4455,15 @@ async function firebaseHost(api,title,show,notice){
    clearTimeout(saving);saving=null
    if(stopped||l.phase==='closed')return
    const batch={...changes,meta:meta(),petHints:currentHints(),private:JSON.stringify(l)}
+   const ranking=classRanking(l),key=JSON.stringify(ranking)
+   if(key!==lastRanking){batch.ranking=ranking;lastRanking=key}
    changes={}
    const writes=Object.fromEntries(Object.entries(batch).map(([key,value])=>[path+'/'+key,value]))
    for(const [uid,wallet] of Object.entries(pendingAccounts))writes['classAccounts/'+uid]=wallet
    pendingAccounts={}
    update(root,writes).catch(failure)
  }
- let pendingAccounts={}
+ let pendingAccounts={},lastRanking=''
  function schedule(){
    for(const uid of knownMembers)if(!l.members.some(u=>u.id===uid)){
      knownMembers.delete(uid)
@@ -4381,6 +4478,7 @@ async function firebaseHost(api,title,show,notice){
  function dispose(){
    stopped=true;clearInterval(ticker);clearTimeout(saving);clearTimeout(expiry)
    off.forEach(fn=>fn());window.removeEventListener('pagehide',flush)
+   document.removeEventListener('visibilitychange',wake)
  }
  const room=classroomService(l,f=>{
    if(stopped)return
@@ -4391,7 +4489,7 @@ async function firebaseHost(api,title,show,notice){
  },rollClass,schedule)
  function register(snap){
    if(stopped)return
-   const uid=snap.key,{sid,nick,profile,avatar,provider}=snap.val()
+   const uid=snap.key,{sid,nick,profile,avatar,provider,device}=snap.val()
    if(clients.get(uid)?.sid===sid)return
    clients.get(uid)?.channel.drop()
    clients.delete(uid)
@@ -4404,6 +4502,7 @@ async function firebaseHost(api,title,show,notice){
      // The provider is enforced by the database rules, not inferred from a profile name.
      const google=provider==='google'||!avatar
      const name=google?classText(nick)||classText(profile)||'同學':nick
+     if(device&&l.members.some(u=>u.device===device&&u.id!==uid))throw Error('此手機已有同學報到，請先離開原遊戲或稍候再試')
      if(!l.members.some(u=>u.id===uid)){
        owners=pickOwners(l,drafts,owners,Date.now()+serverOffset)
        const owner=owners.get(avatar)
@@ -4412,6 +4511,7 @@ async function firebaseHost(api,title,show,notice){
      const channel=room.connect(uid,name,c,avatar??null,google?(accounts[uid]||{}):null)
      knownMembers.add(uid)
      const u=l.members.find(p=>p.id===uid)
+     if(device)u.device=device
      u.profile=classText(profile);changes['admitted/'+uid]=true
      clients.set(uid,{sid,channel})
      room.refresh()
@@ -4452,20 +4552,30 @@ async function firebaseHost(api,title,show,notice){
  ticker=setInterval(()=>{if(!stopped&&connected)room.tick()},300)
  window.addEventListener('pagehide',flush)
  room.refresh()
- const wake=async()=>{try{if(!stopped&&!document.hidden)await navigator.wakeLock?.request('screen')}catch{}}
+ async function wake(){try{if(!stopped&&!document.hidden)await navigator.wakeLock?.request('screen')}catch{}}
  wake();document.addEventListener('visibilitychange',wake)
- return {send(x){if(stopped||!connected)throw Error('等待主控台連線');room.control(x)},stop:dispose}
+ async function startOver(keep){
+   if(stopped||!connected)throw Error('等待主控台連線')
+   flush();dispose()
+   return firebaseHost(api,l.title,show,notice,{code,session,keep})
+ }
+ return {startOver,send(x){if(stopped||!connected)throw Error('等待主控台連線');room.control(x)},stop:dispose}
 }
-async function firebaseStudent(api,code,nick,show,notice,pet=null){
+async function firebaseStudent(api,code,nick,show,notice,pet=null,showRanking=()=>{},resume=null){
  const {auth,db,dbSDK:{ref,set,get,onValue,onDisconnect,remove}}=api
  const uid=auth.currentUser.uid,sid=classCode(16),at=k=>ref(db,'lessons/'+code+'/'+k)
  const meta=at('meta'),online=at('online/'+uid),mine=at('views/'+uid),req=at('requests/'+uid)
  const info=(await get(meta)).val()
  if(!info||info.until<Date.now())throw Error('找不到這堂課，請核對課號')
+ if(resume&&(resume.epoch||null)!==(info.epoch||null))throw Error('老師已重開教室，請重新報到')
+ sessionStorage.setItem('qt.school.entered.'+code,JSON.stringify({uid,nick,pet,epoch:info.epoch||null}))
  const token=await auth.currentUser.getIdTokenResult()
  const anonymous=auth.currentUser.isAnonymous
  if(anonymous&&(!anonymousAlias(nick)||!validPet(pet)))throw Error('請輸入別名並選擇頭像')
  const registration=anonymous?{sid,nick,profile:'匿名',avatar:pet}:{sid,nick,profile:token.claims.name||'同學',provider:'google',...(pet?{avatar:pet}:{})}
+ const device=phoneId()
+ if(device)registration.device=device
+ if(info.epoch)registration.epoch=info.epoch
  let stopped=false,ready=false,owned=false,disconnect,loading=false,watch
  const off=[]
  function stop(){
@@ -4494,17 +4604,25 @@ async function firebaseStudent(api,code,nick,show,notice,pet=null){
      if(!ready)notice('報到已送出，等待主控台回應…')
    }catch{fail()}finally{loading=false}
  }
- off.push(onValue(meta,s=>{if(!s.exists()&&!stopped){owned=false;show({closed:true})}},fail))
+ off.push(onValue(meta,s=>{
+   if(stopped)return
+   if(!s.exists()||s.val().epoch!==info.epoch){
+     owned=false;stop();show({closed:true,restarted:s.exists()})
+   }
+ },fail))
  off.push(onValue(online,s=>{
    if(!owned||stopped||!ready)return
    if(s.exists()&&s.val().sid!==sid){owned=false;show({replaced:true})}
-   else if(!s.exists())get(meta).then(m=>{if(m.exists()&&!stopped)announce()}).catch(()=>{})
+   else if(!s.exists())get(meta).then(m=>{if(m.exists()&&m.val().epoch===info.epoch&&!stopped)announce()}).catch(()=>{})
  },fail))
  off.push(onValue(mine,s=>{
    if(stopped)return
    if(!s.exists()){if(ready)show({mask:true});return}
    const f=safePacket(s.val())
    if(f.sid!==sid)return
+   if(!ready&&!f.error)off.push(onValue(at('ranking'),s=>{
+     if(!stopped)showRanking(s.val()||null)
+   },()=>{if(!stopped)showRanking(null)}))
    ready=true;notice('');show(f)
  },fail))
  off.push(onValue(ref(db,'.info/connected'),s=>{
@@ -4527,19 +4645,6 @@ function launchOnline(){
  const inTeacher=new URLSearchParams(location.search).has('teacher')
  const cloud=!!CLASS_CONFIG.firebase;let api,authBusy=false
  const landingCode=(new URLSearchParams(location.search).get('room')||location.hash.slice(1)).toUpperCase()
- function externalEntry(){
-   const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/i.test(ua),android=/Android/i.test(ua)
-   const viaLINE=/\bLine\//i.test(ua)
-   const external=new URLSearchParams(location.search).has('openExternalBrowser')
-   if(!viaLINE&&!(external&&(ios||android)&&!/CriOS|Chrome\//i.test(ua)))return false
-   const url=root+(inTeacher?'?teacher':checkCode(landingCode)?'?room='+landingCode:'')
-   const chrome=android?'intent://'+url.split('://')[1]+'#Intent;scheme='+location.protocol.slice(0,-1)+';package=com.android.chrome;end;':url.replace(/^http/,'googlechrome')
-   put('<section class="lessonCard centered">'+headline('雀研堂 · 麻將教室','請用 Chrome 開啟')+
-    '<p>請離開 LINE 內建瀏覽器，使用 Chrome 登入及打牌。</p>'+
-    (ios||android?'<a class="openChrome" href="'+esc(chrome)+'">在 Chrome 開啟</a>':'')+
-    '<p>若無法開啟，請複製下方連結，貼到 Chrome 網址列。</p><input readonly aria-label="教室連結" id="externalLink" value="'+esc(url)+'">'+big('external','複製教室連結','glass')+'</section>')
-   return true
- }
  const read=k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}}
  const restored=read(classCache)
  let frame,wire,deadline=0,selected=new Set(),mode='choose',filter='all',query='',rotation=0,projecting=false
@@ -4580,11 +4685,11 @@ function launchOnline(){
    try{wire.send(x)}
    catch(e){busy=false;sent=false;note(e.message);if(v)refresh()}
  }
- function finish(msg){
-   wire?.stop();wire=null
+ function finish(msg,rejoin=false){
+   wire?.stop();wire=null;ranking=null
    dismiss();clearBoard();notice('')
    sessionStorage.removeItem('qt.school.entered.'+location.hash.slice(1).toUpperCase());sessionStorage.removeItem('qt.class.join.'+location.hash.slice(1).toUpperCase())
-   put('<section class="lessonCard centered">'+headline('雀研堂 · 麻將教室',msg)+big('back','返回報到頁')+'</section>')
+   put('<section class="lessonCard centered">'+headline('雀研堂 · 麻將教室',msg)+(rejoin?big('rejoin','重新報到'):big('back','返回報到頁'))+'</section>')
  }
  function home(){
    wire?.stop();window.history.replaceState(null,'',inTeacher?teacherURL:root);location.reload()
@@ -4658,10 +4763,16 @@ function launchOnline(){
    stopHints?.();stopHints=null;preview?.stop();preview=null;watchCode=code;hints={};paintHints()
    if(checkCode(code))stopHints=watchPetHints(api,code,(data,available)=>{
      if(watchCode!==code)return
+     if(preview&&data.epoch!==hints.epoch){
+       preview.stop();preview=null;chosenPet=null
+       if(autoName!==null)$('classNick').value=''
+       autoName=null;$('petName').textContent='匿名必選'
+       $('entryError').textContent='老師已重開教室，請重新選擇頭像。'
+     }
      if(available&&!preview){
        preview=previewChoice(api,code,()=>{
          if($('entryError'))$('entryError').textContent='暫選未同步，請確認教室已開放及網路連線。'
-       })
+       },data.epoch)
        if(chosenPet&&!data[chosenPet]?.used)preview.choose(chosenPet)
      }
      if(!available){preview?.stop();preview=null}
@@ -4724,16 +4835,16 @@ function launchOnline(){
        window.history.replaceState(null,'',teacherURL+'=live')
      }else{
        window.history.replaceState(null,'',studentLink(code))
-       sessionStorage.setItem('qt.school.entered.'+code,JSON.stringify({uid:user.uid,nick,pet}))
-       wire=await firebaseStudent(api,code,nick,receive,notice,pet)
+       wire=await firebaseStudent(api,code,nick,receive,notice,pet,updateRanking,resume)
      }
    }catch(e){
-     const msg=e.code==='auth/popup-closed-by-user'?'已取消登入':e.code==='auth/popup-blocked'?'請允許彈出式視窗，或改用 Chrome / Safari':e.message.includes('找不到這堂課')?e.message:inTeacher?'請確認使用指定的老師帳號登入':'登入失敗，請檢查網路後重試'
+     const msg=e.code==='auth/popup-closed-by-user'?'已取消登入':e.code==='auth/popup-blocked'?'請允許彈出式視窗，或改用 Chrome / Safari':/找不到這堂課|老師已重開/.test(e.message)?e.message:inTeacher?'請確認使用指定的老師帳號登入':'登入失敗，請檢查網路後重試'
      if(!inTeacher)sessionStorage.removeItem('qt.school.entered.'+code)
      preview?.stop();preview=null;stopHints?.();stopHints=null
      showEntry()
      if(!inTeacher){
        $('classCode').value=code;connectHints()
+       if(resume){chosenPet=null;autoName=null;notice(msg);return}
        const retryPet=pet||chosenPet
        if(validPet(retryPet)){chosenPet=null;pickIcon(classPets.findIndex(([k])=>k===retryPet))}
        if(!automatic){autoName=null;$('classNick').value=raw}
@@ -4766,13 +4877,59 @@ function launchOnline(){
    connecting();wire=guestStudent(code,id,nick,receive,notice)
  }
  const money=n=>Number(n).toLocaleString('zh-TW')+' 元'
+ let ranking=null,restarting=false
+ const winRate=(wins,played)=>played?Number((100*wins/played).toFixed(1))+'%':'—'
+ const netLabel=n=>'<strong class="netValue '+(n>0?'plus':n<0?'minus':'even')+'">'+(n>0?'+':'')+money(n)+'</strong>'
+ const rankButton=()=>cloud?entryBtn('ranking','排行榜','glass'):''
+ function updateRanking(data){
+   ranking=data
+   const panel=$('rankingList')
+   if(!panel||!modal.open)return
+   const rows=ranking?.rows||[]
+   const text='<p class="rankingDate">'+esc(ranking?.day||'')+'　台灣時間 · 今日淨輸贏</p>'+
+     '<p class="rankNote">依今日輸贏由高到低，同分並列。未完賽的同學暫不排名。</p>'+
+     rows.map(p=>'<div class="rankLine '+(p.n===frame?.n?'mine':'')+'"><b class="place place'+(p.rank||0)+'">'+(p.rank||'—')+'</b>'+
+       classPet(p.pet,'rankAvatar')+'<div class="rankStudent"><strong>'+esc(p.nick)+(p.n===frame?.n?'（我）':'')+'</strong>'+
+       netLabel(p.net)+'<span>'+p.played+' 局　胡 '+p.wins+' 次　勝率 '+winRate(p.wins,p.played)+'</span></div></div>').join('')+
+     (!rows.length?'<p>等待同學報到</p>':'')
+   if(panel._markup!==text){panel._markup=text;panel.innerHTML=text}
+ }
+ function showRanking(){
+   focusSeat=-1
+   openDialog('今日排行榜','<section id="rankingList"></section>'+button('close','返回','major wide'))
+   updateRanking(ranking)
+ }
+ function restartDialog(){
+   openDialog('全員踢出重來','<p>移出目前 '+frame.list.length+' 位同學，取消未結算的牌局，釋放所有頭像並清除匿名戰績。已結算的 Google 餘額與戰績會保留。</p>'+
+     '<fieldset class="restartOptions"><legend>重新開放報到</legend>'+
+     '<label><input type="radio" name="restartCode" value="keep" checked><span><b>保留原課號 '+frame.code+'</b>原連結與 QR Code 仍可用，同學需重新報到。</span></label>'+
+     '<label><input type="radio" name="restartCode" value="change"><span><b>換新課號</b>舊連結失效，請分享新的連結或 QR Code。</span></label></fieldset>'+
+     '<div class="row restartActions">'+button('close','取消','soft')+entryBtn('restartNow','確認踢出並重開','restartConfirm')+'</div>')
+ }
+ async function restartClass(){
+   if(!isHost()||restarting||!wire?.startOver)return
+   const choice=$('content').querySelector('input[name="restartCode"]:checked')
+   if(!choice)return
+   const keep=choice.value==='keep',old=wire
+   restarting=true;dismiss();notice('正在重開教室…')
+   try{
+     wire=null;frame=null;selected.clear();filter='all';query='';projecting=false;mode='choose'
+     ranking=null;clearBoard();put('<section class="lessonCard centered">正在重開教室…</section>')
+     wire=await old.startOver(keep)
+     notice('')
+     openDialog('已重新開放報到','<p>'+(keep?'已保留原課號，同學可以用原連結重新報到。':'舊課號已失效，請分享新連結。')+'</p><h2 class="newRoomCode">'+frame.code+'</h2>'+big('qr','顯示報到 QR Code','major')+big('copy','複製報到連結','soft')+button('close','回主控台','soft wide'))
+   }catch{
+     old.stop();notice('重開教室未確認，請重新連線核對課號。')
+     put('<section class="lessonCard centered">'+big('rejoin','重新連線')+'</section>')
+   }finally{restarting=false}
+ }
  const balance=()=>'<strong class="classBalance">練習金 '+money(frame.wallet.coins)+'</strong>'
  function recordPanel(){
    const w=frame.wallet
    const lines=(w.history||[]).map(item=>'<div class="walletLine"><small>'+new Date(item.at).toLocaleDateString('zh-TW')+' '+stampTime(item.at)+' · '+item.base+'/'+item.unit+'</small><b>'+esc(item.outcome)+'　'+signed(item.delta)+' 元</b><span>餘額 '+money(item.balance)+'</span></div>').join('')
-   openDialog('我的課堂戰績',balance()+'<p>累計 '+w.played+' 手，胡牌 '+w.wins+' 次。'+(w.persistent?'Google 帳戶保留最近 30 手明細。':'匿名紀錄會在離開後清除。')+'</p>'+(lines||'<p>還沒有結算的牌局。</p>')+button('close','返回','major wide'))
+   openDialog('我的課堂戰績',balance()+'<p>累計 '+w.played+' 手，胡牌 '+w.wins+' 次，勝率 '+winRate(w.wins,w.played)+'。<br>今日輸贏 '+netLabel(w.today||0)+'。<br>'+(w.persistent?'Google 帳戶保留最近 30 手明細。':'匿名紀錄會在離開後清除。')+'</p>'+(lines||'<p>還沒有結算的牌局。</p>')+button('close','返回','major wide'))
  }
- const studentNav=()=>entryBtn('wallet','戰績','glass')+entryBtn('out','離開','glass')
+ const studentNav=()=>rankButton()+entryBtn('wallet','戰績','glass')+entryBtn('out','離開','glass')
  function receive(f){
    if(preview){preview.stop();preview=null}
    if(f.mask)return maskHands()
@@ -4798,6 +4955,7 @@ function launchOnline(){
    }
    if(f.closed||f.phase==='closed'||f.replaced){
      if(inTeacher)sessionStorage.removeItem(classCache)
+     if(f.restarted)return finish('老師已重開教室，請重新報到',true)
      return finish(f.replaced?'已在其他分頁報到':'本堂課已結束')
    }
    if(!classPhases.includes(f.phase)||!checkCode(f.code))return
@@ -4805,7 +4963,7 @@ function launchOnline(){
    frame=f;deadline=Date.now()+f.ms
    if(change){dismiss();focusSeat=-1;clearBoard();sent=false;rotation=0}
    if(isHost()){
-     
+     updateRanking(f.ranking)
      if((f.phase==='draw'||!prev&&['play','reveal'].includes(f.phase))&&change){mode='watch';selected.clear()}
      if(f.phase==='result'&&change){mode='choose';selected.clear()}
      if(f.phase==='lobby'&&change){mode='choose';selected.clear();projecting=false}
@@ -4856,7 +5014,7 @@ function launchOnline(){
    for(const n of selected)if(!online.some(p=>p.n===n))selected.delete(n)
    if(!$('roster')){
      put('<div class="controlTop"><div>'+headline('老師主控台',f.title)+'</div><div class="row"><b class="roomNumber">'+f.code+'</b>'+entryBtn('copy','複製連結','glass')+'</div></div><div id="classStats"></div><div class="classColumns"><section class="peoplePane"><div class="peopleBar"><h3>學生名單</h3><input type="search" id="findName" placeholder="找姓名或座號" aria-label="搜尋姓名或座號"><select id="filterRole" aria-label="篩選名單"><option value="all">全部</option><option value="wait">待命</option><option value="seat">上桌</option><option value="watch">觀戰</option><option value="offline">離線</option></select></div><div id="hintRow"></div><div id="roster"></div></section><section id="consolePane" class="lessonCard"></section></div><div class="endBar"><span>'+(cloud?'Google 帳號教室 · 請保持主控台開啟':'訪客測試 · 請勿關閉老師分頁')+'</span><div id="endActions"></div></div>',
-       entryBtn('qr','投影報到碼','glass')+entryBtn('end','下課','glass'))
+       rankButton()+entryBtn('qr','投影報到碼','glass')+entryBtn('end','下課','glass'))
      $('findName').value=query;$('filterRole').value=filter
    }
    $('classStats').innerHTML=[['已報到',list.length],['在線',online.length],['待命',total('wait')],['上桌',total('seat')],['觀戰',total('watch')],['離線',list.length-online.length],['匿名',list.filter(u=>u.pet&&!u.persistent).length+'/30']].map(([s,n])=>'<div><b>'+n+'</b><span>'+s+'</span></div>').join('')
@@ -4865,7 +5023,9 @@ function launchOnline(){
    const rows=filtered.map(p=>{
      const mark=selected.has(p.n)
      const state=!p.online?'離線':!p.confirmed?'分派中':roleNames[p.role]
-     const txt='<i>'+(mark?'✓':String(p.n).padStart(2,'0'))+'</i>'+classPet(p.pet,'petListIcon')+'<span><strong>'+esc(p.nick)+'</strong><small>'+(p.profile&&p.profile!==p.nick?esc(p.profile)+' · ':'')+stampTime(p.joined)+' 報到　'+p.hands+' 手 · '+money(p.coins)+'</small></span><b>'+state+'</b>'
+     const txt='<span class="rosterHead"><i>'+(mark?'✓':String(p.n).padStart(2,'0'))+'</i>'+classPet(p.pet,'petListIcon')+'<span><strong>'+esc(p.nick)+'</strong><small>'+(p.profile&&p.profile!==p.nick?esc(p.profile)+' · ':'')+stampTime(p.joined)+' 報到</small></span><b>'+state+'</b></span>'+
+      '<span class="rosterCash"><span>餘額 <strong>'+money(p.coins)+'</strong></span><span>今日輸贏 '+netLabel(p.today)+'</span></span>'+
+      '<span class="rosterStats"><span>累計局數<strong>'+p.played+'</strong></span><span>胡牌次數<strong>'+p.wins+'</strong></span><span>勝率<strong>'+winRate(p.wins,p.played)+'</strong></span></span>'
      return entryBtn('person:'+p.n,txt,'classRow '+(mark?'picked':p.online?'role-'+p.role:'offline'),!p.online||mode==='watch'&&p.role==='seat')
    }).join('')
    const old=$('roster').scrollTop
@@ -4897,7 +5057,7 @@ function launchOnline(){
    }
    if(active)panel+=big('reset','全桌回待命','glass')
    if(!$('consolePane').contains(document.activeElement)||!document.activeElement.matches('select,input'))$('consolePane').innerHTML=panel
-   $('endActions').innerHTML=entryBtn('lock',f.locked?'開放報到':'鎖定報到','glass')
+   $('endActions').innerHTML=entryBtn('lock',f.locked?'開放報到':'鎖定報到','glass')+(cloud?entryBtn('restart','全員踢出重來','restartBtn'):'')
  }
  function resultLine(){
    const r=frame.board.result
@@ -4935,10 +5095,8 @@ function launchOnline(){
  }
  function operate(op,n){
    switch(op){
-    case 'external':{
-      const field=$('externalLink');field.select()
-      return navigator.clipboard?.writeText(field.value).then(()=>note('已複製，請貼到 Chrome')).catch(()=>field.select())
-    }
+    case 'ranking':if(frame)return showRanking();return
+    case 'rejoin':return location.reload()
     case 'wallet':return recordPanel()
     case 'pet':return pickIcon(n)
     case 'anon':if(cloud&&!inTeacher)return signInClass(true);return
@@ -4985,6 +5143,8 @@ function launchOnline(){
     case 'all':case 'lock':return send({op})
     case 'reset':return openDialog('全桌回待命？','<p>進行中的手會取消，所有學生回到等候畫面。</p>'+big('resetNow','確認召回','major'))
     case 'resetNow':dismiss();return send({op:'reset'})
+    case 'restart':return restartDialog()
+    case 'restartNow':return restartClass()
     case 'end':return openDialog('結束課堂？','<p>結束牌局、關閉報到並清除本堂名單。</p>'+big('endNow','確認下課','major'))
     case 'endNow':return send({op:'close'})
    }
@@ -5037,7 +5197,6 @@ function launchOnline(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wire&&!isHost())send({op:'sync'})})
  window.addEventListener('hashchange',()=>location.reload())
  setInterval(()=>document.querySelectorAll('[data-clock]').forEach(b=>b.textContent=countdown()),300)
- if(cloud&&externalEntry())return
  const joined=checkCode(landingCode)&&read('qt.class.join.'+landingCode)
  if(inTeacher&&!cloud&&restored&&location.search==='?teacher=live')hostRoom(restored)
  else if(!inTeacher&&!cloud&&joined)enterGuest(landingCode,joined.nick)
@@ -5045,6 +5204,104 @@ function launchOnline(){
 }
 
 
+
+// All three game pages share one phone session on this origin.
+const phoneBrowser=()=>navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+function phoneId(){
+ if(!phoneBrowser())return null
+ const key='qt16.browser.v1'
+ let id=localStorage.getItem(key)
+ if(!/^[0-9a-f]{32}$/.test(id||'')){
+   id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
+   localStorage.setItem(key,id)
+ }
+ return id
+}
+function startOneGame(run){
+ let cover
+ function hold(title,message){
+   if(!cover){
+     cover=document.createElement('section')
+     cover.id='phoneGate'
+     cover.style.cssText='position:fixed;inset:0;z-index:100000;background:#103a33;color:#fff9df;padding:23vh 9vw 24px;text-align:center;font-size:19px;line-height:1.65;overflow:auto'
+     for(const child of document.body.children)if(child.tagName!=='SCRIPT')child.inert=true
+     document.body.append(cover)
+   }
+   cover.innerHTML='<div role="status"><b style="font-size:26px;color:#ffdc8c">'+title+'</b><p>'+message+'</p></div>'
+ }
+ if(/\bLine\//i.test(navigator.userAgent)){
+   const url=new URL(location.href)
+   hold('正在開啟外部瀏覽器','會保留原本的連結，請稍候。')
+   if(url.searchParams.get('openExternalBrowser')!=='1'){
+     url.searchParams.set('openExternalBrowser','1')
+     location.replace(url.href)
+   }else{
+     // Some LINE versions ignore the external-browser parameter on old shared links.
+     const android=/Android/i.test(navigator.userAgent)
+     if(android||/iPhone|iPad|iPod/i.test(navigator.userAgent)){
+       const room=url.hash.slice(1)
+       if(/^[2-9A-HJ-NP-Z]{8}$/.test(room))url.searchParams.set('room',room)
+       if(/^[A-Z0-9]{12}$/.test(room))url.searchParams.set('table',room)
+       url.hash=''
+       const link=android?'intent://'+url.host+url.pathname+url.search+'#Intent;scheme='+url.protocol.slice(0,-1)+';package=com.android.chrome;end;':url.href.replace(/^http/,'googlechrome')
+       setTimeout(()=>location.replace(link),120)
+     }
+   }
+   setTimeout(()=>hold('請在外部瀏覽器使用','如果手機阻擋了自動開啟，請從 LINE 選單選擇「以預設瀏覽器開啟」。'),2500)
+   return
+ }
+ if(!phoneBrowser()){run();return}
+ const name='qt16.one.phone.game'
+ let running=false,leaving=false
+ const wait=()=>hold('這個瀏覽器已有遊戲','請回到原分頁繼續。關閉原分頁後，這裡會自動開啟。')
+ function enter(){
+   if(leaving||running)return
+   running=true
+   if(cover){
+     cover.remove();cover=null
+     for(const child of document.body.children)child.inert=false
+   }
+   run()
+ }
+ window.addEventListener('pagehide',()=>{leaving=true},{once:true})
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ try{phoneId()}catch{
+   hold('無法建立遊戲連線','請允許瀏覽器儲存網站資料，再重新整理。')
+   return
+ }
+ if(navigator.locks?.request){
+   const waiting=setTimeout(wait,180)
+   navigator.locks.request(name,async()=>{
+     clearTimeout(waiting)
+     if(leaving)return
+     await new Promise(done=>{
+       window.addEventListener('pagehide',done,{once:true})
+       enter()
+     })
+   }).catch(()=>{clearTimeout(waiting);hold('無法開啟遊戲','請關閉其他遊戲分頁並重新整理。')})
+   return
+ }
+ // Fallback for older WebViews without Web Locks. Release stale owners on wake.
+ const id=crypto.getRandomValues(new Uint32Array(4)).join('-')
+ let timer
+ function check(){
+   if(leaving)return
+   const now=Date.now(),current=JSON.parse(localStorage.getItem(name)||'null')
+   if(current?.id!==id&&current?.until>now){
+     if(running){location.reload();return}
+     wait();return
+   }
+   localStorage.setItem(name,JSON.stringify({id,until:now+30000}))
+   if(!running)setTimeout(()=>{if(JSON.parse(localStorage.getItem(name)||'null')?.id===id)enter()},100)
+ }
+ window.addEventListener('storage',e=>{if(e.key===name)check()})
+ window.addEventListener('pagehide',()=>{
+   clearInterval(timer)
+   if(JSON.parse(localStorage.getItem(name)||'null')?.id===id)localStorage.removeItem(name)
+ })
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+ timer=setInterval(check,4000);check()
+}
 
 
 
@@ -5632,8 +5889,7 @@ async function boot(){
    await run('start',null,{length:'single',level:'easy'})
  }
 }
-if(typeof launchOnline==='function')launchOnline()
-else boot()
+startOneGame(typeof launchOnline==='function'?launchOnline:boot)
 
 </script>
 </body>
