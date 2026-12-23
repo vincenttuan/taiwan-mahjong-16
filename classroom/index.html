@@ -573,7 +573,7 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 .controlTop h2,.publicTop h2{font-size:clamp(25px,2.4vw,38px);overflow-wrap:anywhere}
 .controlTop .row,.publicTop .row{flex-wrap:wrap}
 .roomNumber{font-size:26px;margin-right:7px}
-#classStats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}
+#classStats{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:18px}
 #classStats div{display:flex;align-items:center;gap:12px;padding:12px 15px;background:#d5ffe910;border:1px solid #defce81f;border-radius:14px}
 #classStats b{font-size:28px}#classStats span,.classRow small,.endBar,.noOne,#hintRow{color:#bbd7cd;font-size:17px}
 .classColumns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);gap:18px;align-items:start}
@@ -612,7 +612,7 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
  .heroClass p{margin:0;font-size:18px}.heroClass p br{display:none}
  .windTiles{float:right;--w:30px;gap:3px;margin:10px 2px}
  .heroClass h2{font-size:40px}
- #classStats{grid-template-columns:repeat(3,1fr)}
+ #classStats{grid-template-columns:repeat(3,1fr)}#classStats div:last-child{grid-column:1/-1;justify-content:center}
  #roster{max-height:45dvh;min-height:140px}
  .publicGrid{grid-template-columns:1fr}
  .riverView{min-height:130px}
@@ -670,7 +670,9 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
 .petOption[aria-pressed=true]{background:#d3f3d8;border-color:#146654}
 .petOption[aria-pressed=true]::after{content:"✓";position:absolute;right:-3px;top:-3px;width:24px;line-height:24px;border-radius:50%;color:white;font-weight:bold;background:#146654;font-size:17px}
 .petOption:hover{background:#cee4d6}
-.entryError:not(:empty){font-size:17px;font-weight:700;color:#a53527;margin-top:8px}
+.entryError:not(:empty),.studentEntry #capacityHint:not([hidden]){font-size:17px;font-weight:700;color:#902a1b;margin:8px 0;padding:10px 12px;line-height:1.45;border-radius:8px;background:#ffe2d7}
+.petOption.usedPet[aria-pressed=true]{background:#ece7df;border-color:#ac6252}
+.petOption.usedPet[aria-pressed=true]::after{content:"!";background:#a53527}
 .studentEntry #gsi{display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
 .studentEntry .wide{margin:0}
 .entryClass.studentEntry .lessonCard .dim{font-size:16px;margin:10px 0 0}
@@ -702,6 +704,8 @@ body.learning{min-height:100dvh;max-width:1500px;overflow:auto;padding:0 clamp(1
  .seatChips>div{gap:5px;padding:7px}
 }
 @media(max-width:370px){.petList{gap:3px}.studentEntry .lessonCard{padding:14px}.studentEntry .petOption{padding:0}.stripLabel .tableIcon{width:1.1em;height:1.1em}}
+.studentEntry #gsi [hidden]{display:none}
+.studentEntry .petBox #gsi{margin:8px 0 14px}
 </style>
 </head>
 <body class="learning">
@@ -3840,31 +3844,35 @@ function anonymousAlias(raw){
 }
 function validPet(key){return classPets.some(([id])=>id===key)}
 const aliasKey=s=>s.trim().toLowerCase()
-const numberedAlias=(base,n)=>n?base+'-'+n:base
-function aliasSlot(members,base,pet){
- const isDefault=classPets.some(([id,label])=>id===pet&&base===label)
- let n=isDefault?members.filter(p=>p.pet===pet).length:0
- const used=new Set(members.map(p=>aliasKey(p.nick)))
- while(used.has(aliasKey(numberedAlias(base,n))))n++
- return n
-}
-// The pre-login picker never needs student names or account identifiers.
+const petTaken='這個頭像已經有人用了，請選別的頭像。'
+const aliasTaken='這個名稱已經有人用了，請換一個別名。'
+const anonymousFull='匿名報到已滿 30 人，請使用 Google 登入。'
 function petHints(l){
  const out={}
- for(const [key,name] of classPets){
-   const used=l.members.some(p=>p.pet===key)
-   const next=aliasSlot(l.members,name,key)
-   if(used||next)out[key]={used,next}
- }
+ for(const u of l.members)if(validPet(u.pet))out[u.pet]={used:true}
  return out
+}
+// Remember the first active selection even as its heartbeat timestamp advances.
+function pickOwners(l,drafts,prior,now){
+ const owners=new Map()
+ const active=Object.entries(drafts).filter(([uid,d])=>validPet(d.avatar)&&d.at+45000>now&&!l.members.some(u=>u.id===uid||u.pet===d.avatar))
+ active.sort((a,b)=>a[1].at-b[1].at)
+ for(const [uid,d] of active){
+   const old=prior.get(d.avatar)
+   if(!owners.has(d.avatar)||(old?.uid===uid&&old.tag===d.tag))owners.set(d.avatar,{uid,tag:d.tag})
+ }
+ return owners
 }
 function restoreNames(l){
  // Upgrade existing classrooms once, in registration order.
  const seen=new Set()
  for(const p of l.members){
    if(seen.has(aliasKey(p.nick))){
-     const base=p.baseNick||p.nick
-     p.nick=numberedAlias(base,aliasSlot(l.members.filter(q=>q!==p),base,null))
+     // Only migrate duplicate names from legacy saved rooms.
+     const base=p.nick
+     let i=1
+     while(l.members.some(q=>aliasKey(q.nick)===aliasKey(base+'-'+i)))i++
+     p.nick=base+'-'+i
      const seat=l.room?.people.find(q=>q?.uid===p.n)
      if(seat)seat.nick=p.nick
    }
@@ -3877,11 +3885,12 @@ function enroll(l,id,nick,now=Date.now(),pet=null){
  let u=l.members.find(p=>p.id===id)
  if(!u){
    if(l.locked)throw Error('老師已鎖定報到')
-   if(l.members.length>=30)throw Error('本堂已達 30 人')
+   if(pet&&l.members.filter(p=>p.pet).length>=classPets.length)throw Error(anonymousFull)
+   if(pet&&l.members.some(p=>p.pet===pet))throw Error(petTaken)
    const title=classText(nick).slice(0,10).trim()
    if(!title)throw Error('請輸入姓名或座號')
-   const assigned=numberedAlias(title,aliasSlot(l.members,title,pet))
-   u={id,n:l.members.length+1,nick:assigned,baseNick:title,pet,role:'wait',hands:0,joined:now,version:0,ack:0}
+   if(l.members.some(p=>aliasKey(p.nick)===aliasKey(title)))throw Error(aliasTaken)
+   u={id,n:l.members.length+1,nick:title,pet,role:'wait',hands:0,joined:now,version:0,ack:0}
    l.members.push(u)
  }
  // Returning students keep the exact identity already reserved for this lesson.
@@ -4202,7 +4211,7 @@ async function schoolFirebase(){
 // A selection is temporary, independent of admission and never contains a nickname.
 function previewChoice(api,code,onError){
  const {db,dbSDK:{ref,set,onValue,onDisconnect,remove,serverTimestamp}}=api
- let choice=null,target,connected=false,closed=false,starting=false,disconnect,again=false
+ let choice=null,tag=null,target,connected=false,closed=false,starting=false,disconnect,again=false
  async function publish(){
    if(closed||!connected||!choice)return
    if(starting){again=true;return}
@@ -4215,7 +4224,7 @@ function previewChoice(api,code,onError){
        disconnect=onDisconnect(target)
        await disconnect.remove()
      }
-     if(!closed&&connected)await set(target,{avatar:choice,at:serverTimestamp()})
+     if(!closed&&connected)await set(target,{avatar:choice,tag,at:serverTimestamp()})
    }catch{
      target=null
      if(!closed)onError()
@@ -4239,7 +4248,10 @@ function previewChoice(api,code,onError){
    }
  }
  window.addEventListener('pagehide',stop)
- return {choose(key){choice=key;publish()},stop}
+ return {choose(key){
+   if(key!==choice)tag=classCode(16)
+   choice=key;publish()
+ },get tag(){return tag},stop}
 }
 function watchPetHints(api,code,render){
  const {db,dbSDK:{ref,onValue}}=api
@@ -4257,15 +4269,13 @@ async function firebaseHost(api,title,show,notice){
  if(!l||l.until<=Date.now()||l.phase==='closed')l=makeClass(classCode(8),title)
  const code=l.code,path='lessons/'+code,at=k=>ref(db,path+'/'+k)
  const meta=()=>({title:l.title,until:l.until,locked:l.locked})
- let drafts={},serverOffset=0,expiry
- // Publish counts only. Never give a waiting browser access to other users' records.
+ let drafts={},serverOffset=0,expiry,owners=new Map()
+ // A random selection tag lets the winner recognize their own reservation.
+ // Admission is checked against the authenticated UID, never against this public tag.
  function currentHints(){
    const hints=petHints(l)
-   for(const [uid,{avatar,at}] of Object.entries(drafts)){
-     if(at+45000<=Date.now()+serverOffset||!validPet(avatar)||l.members.some(u=>u.id===uid))continue
-     const h=hints[avatar]??={used:false,next:0}
-     h.pending=(h.pending||0)+1
-   }
+   owners=pickOwners(l,drafts,owners,Date.now()+serverOffset)
+   for(const [avatar,o] of owners)hints[avatar]={pending:1,tag:o.tag||'legacy'}
    return hints
  }
  function updateDrafts(){
@@ -4315,12 +4325,18 @@ async function firebaseHost(api,title,show,notice){
      schedule()
    },close(){}}
    try{
-     const channel=room.connect(uid,avatar?nick:classText(nick)||classText(profile)||'同學',c,avatar??null)
+     const name=avatar?nick:classText(nick)||classText(profile)||'同學'
+     if(!l.members.some(u=>u.id===uid)){
+       owners=pickOwners(l,drafts,owners,Date.now()+serverOffset)
+       const owner=owners.get(avatar)
+       if(owner&&owner.uid!==uid)throw Error(petTaken)
+     }
+     const channel=room.connect(uid,name,c,avatar??null)
      const u=l.members.find(p=>p.id===uid)
      u.profile=classText(profile);changes['admitted/'+uid]=true
      clients.set(uid,{sid,channel})
      room.refresh()
-   }catch(e){c.send({error:e.message,denied:true})}
+   }catch(e){c.send({error:e.message,denied:true,retry:[petTaken,aliasTaken,anonymousFull].includes(e.message)})}
  }
  function request(snap){
    if(stopped)return
@@ -4467,7 +4483,7 @@ function launchOnline(){
    wire?.stop();window.history.replaceState(null,'',inTeacher?teacherURL:root);location.reload()
  }
  function studentIcons(){
-   return '<fieldset class="petBox"><legend>聖經人物頭像 <small id="petName">匿名必選</small></legend><p class="petHint">點圖會帶入別名並即時通知同學。灰色代表有人暫選或已使用，仍可選，重名自動編號。</p><div class="petList">'+
+   return '<fieldset class="petBox"><legend>聖經人物頭像 <small id="petName">匿名必選</small></legend><p class="petHint">點圖帶入別名。灰色表示已有人選，請選彩色頭像。別名不可重複。</p><p id="capacityHint" role="status" hidden></p><div class="petList">'+
      classPets.map(([id,label],i)=>button('edu-pet:'+i,classPet(id)+'<span class="portraitName">'+label+'</span>','petOption','aria-label="'+label+'" aria-pressed="'+(chosenPet===id)+'"')).join('')+
      '</div></fieldset><div class="entryError" id="entryError" role="alert"></div>'
  }
@@ -4476,11 +4492,11 @@ function launchOnline(){
    const fields=inTeacher?'<label>課堂名稱<input id="lessonTitle" maxlength="16" value="台灣十六張實戰課"></label>':
     '<label>課堂代碼<input id="classCode" maxlength="8" autocapitalize="characters" placeholder="老師提供的 8 碼" value="'+(checkCode(landingCode)?landingCode:'')+'"></label><label><span>別名 <small>'+(cloud?'匿名必填':'必填')+'</small></span><input id="classNick" maxlength="10" placeholder="例如 大衛、08 小林" autocomplete="off"></label>'+(cloud?studentIcons():'')
    const guest=inTeacher?'建立測試教室':'報到，等待老師分桌'
-   const hero='<div class="heroClass"><div class="windTiles">'+[108,112,116,120].map(n=>tile(n)).join('')+'</div>'+headline('台灣十六張　／　課堂版','麻將教室')+'<p>'+(inTeacher?'一桌四席，最多 30 位同學。<br>點名上桌，其他同學可一起觀戰。':'跟著老師抓位、出牌。<br>輪到觀戰時，練習從海底看牌路。')+'</p></div>'
+   const hero='<div class="heroClass"><div class="windTiles">'+[108,112,116,120].map(n=>tile(n)).join('')+'</div>'+headline('台灣十六張　／　課堂版','麻將教室')+'<p>'+(inTeacher?'一桌四席，匿名最多 30 位。<br>額滿後可用 Google 登入。<br>點名上桌，其他同學可一起觀戰。':'跟著老師抓位、出牌。<br>輪到觀戰時，練習從海底看牌路。')+'</p></div>'
    put('<div class="entryClass'+(!inTeacher&&cloud?' studentEntry':'')+'">'+hero+'<section class="lessonCard"><h2>'+title+'</h2>'+fields+
    (inTeacher&&!cloud&&restored?big('resume','回到 '+esc(restored.title),'soft'):'')+
    (cloud?'<div id="gsi">準備 Google 登入…</div>':big(inTeacher?'create':'join',guest))+
-   '<p class="dim">'+(cloud?(inTeacher?'請使用老師帳號登入，課堂中請保持本頁開啟。':'匿名只顯示別名與頭像。使用 Google 登入時，老師可查看 Google 名稱。'):inTeacher?'訪客測試 · 請讓主控台保持開啟。這間教室由此裝置主持。':'訪客測試 · 請使用老師能辨認的名字。')+'</p></section></div>',
+   '<p class="dim">'+(cloud?(inTeacher?'請使用老師帳號登入，課堂中請保持本頁開啟。':'匿名最多 30 人。Google 登入不占頭像名額，老師可查看 Google 名稱。'):inTeacher?'訪客測試 · 請讓主控台保持開啟。這間教室由此裝置主持。':'訪客測試 · 請使用老師能辨認的名字。')+'</p></section></div>',
    '<a href="../">單機練習</a><a href="'+(inTeacher?root:teacherURL)+'">'+(inTeacher?'學生報到':'老師入口')+'</a>')
    if(cloud){
      const drawLogin=()=>{
@@ -4500,19 +4516,32 @@ function launchOnline(){
      }).catch(()=>notice('Google 登入服務載入失敗，請以 Chrome 或 Safari 重新開啟'))
    }
  }
+ function occupied(id){
+   const h=hints[id]
+   return !!h?.used||!!(h?.pending&&!(id===chosenPet&&h.tag&&h.tag===preview?.tag))
+ }
+ function fullClass(){return classPets.every(([id])=>hints[id]?.used)}
  function paintHints(){
    if(!$('classNick'))return
+   const banner=$('capacityHint')
+   const full=fullClass(),allBusy=classPets.every(([id])=>occupied(id))
+   banner.hidden=!allBusy
+   banner.textContent=!allBusy?'':full?anonymousFull:'所有頭像都有人選了，請稍候或改用 Google 登入。'
+   const login=el.querySelector('[data-do="edu-google"]'),anon=el.querySelector('[data-do="edu-anon"]')
+   if(login){
+     login.classList.toggle('gold',allBusy);login.classList.toggle('soft',!allBusy)
+     anon.hidden=full
+     const anchor=full?banner:($('entryError').previousElementSibling===el.querySelector('.petBox')?$('entryError'):el.querySelector('.petBox'))
+     if(anchor.nextElementSibling!==$('gsi'))anchor.after($('gsi'))
+   }
    el.querySelectorAll('.petOption').forEach((option,i)=>{
      const [id,label]=classPets[i],active=chosenPet===id
-     const used=!!hints[id]?.used||(hints[id]?.pending||0)>(active?1:0)
+     const used=occupied(id)
      option.classList.toggle('usedPet',used)
      option.setAttribute('aria-pressed',String(active))
-     option.title=label+(used?(hints[id]?.used?'（已使用，仍可選）':'（有人暫選，仍可選）'):'')
+     option.title=label+(used?(hints[id]?.used?'（已使用，請選別的）':'（有人暫選，請選別的）'):'')
      option.setAttribute('aria-label',option.title)
-     if(active&&autoName!==null&&$('classNick').value===autoName){
-       autoName=numberedAlias(label,hints[id]?.next||0)
-       $('classNick').value=autoName
-     }
+     if(active)$('petName').textContent=used?label+' 已有人選': '已選 '+label
    })
  }
  function connectHints(){
@@ -4526,7 +4555,7 @@ function launchOnline(){
        preview=previewChoice(api,code,()=>{
          if($('entryError'))$('entryError').textContent='暫選未同步，請確認教室已開放及網路連線。'
        })
-       if(chosenPet)preview.choose(chosenPet)
+       if(chosenPet&&!data[chosenPet]?.used)preview.choose(chosenPet)
      }
      if(!available){preview?.stop();preview=null}
      hints=data;paintHints()
@@ -4536,7 +4565,7 @@ function launchOnline(){
    if(inTeacher||!$('petName')||!classPets[i])return
    const [id,label]=classPets[i]
    chosenPet=id
-   preview?.choose(id)
+   if(!fullClass())preview?.choose(id)
    $('petName').textContent='已選 '+label
    $('entryError').textContent=''
    autoName=label
@@ -4548,24 +4577,29 @@ function launchOnline(){
    const code=inTeacher?'':$('classCode').value.trim().toUpperCase()
    if(anonymous&&inTeacher)return
    const title=inTeacher?$('lessonTitle').value:''
-   // The host assigns the final suffix, even when several students saw the same preview.
+   // Google students can use their Google display name without claiming a portrait.
    const automatic=!inTeacher&&!resume&&autoName!==null&&$('classNick').value===autoName
-   const raw=inTeacher?'':resume?.nick??(automatic?classPets.find(([id])=>id===chosenPet)[1]:$('classNick').value)
+   const raw=inTeacher?'':resume?.nick??(automatic&&!anonymous?'':$('classNick').value)
    const nick=anonymous?anonymousAlias(raw):classText(raw)
    const pet=anonymous?(resume?.pet??chosenPet):null
    const reject=(msg,id)=>{
+     if(id!=='classNick')el.querySelector('.petBox').after($('entryError'))
+     else $('classNick').parentElement.after($('entryError'))
      $('entryError').textContent=msg
      $(id)?.focus()
+     $('entryError').scrollIntoView({block:'nearest'})
    }
    if(!inTeacher){
      $('entryError').textContent=''
      if(!checkCode(code))return reject('請輸入正確的 8 碼課堂代碼','classCode')
+     if(anonymous&&!resume&&fullClass())return reject(anonymousFull,'entryError')
+     if(anonymous&&!resume&&pet&&occupied(pet))return reject(petTaken,'entryError')
      if(anonymous&&!nick)return reject(raw.trim()?'請用 1 至 10 個中英文字、數字、空格、底線或短橫線取別名':'請輸入別名，不能只填空白','classNick')
      if(anonymous&&!validPet(pet)){reject('請選一個頭像再匿名登入','petName');document.querySelector('.petOption')?.focus();return}
    }
    authBusy=true
    try{
-     if(!anonymous){preview?.stop();preview=null}
+     if(!anonymous||api.auth.currentUser?.isAnonymous===false){preview?.stop();preview=null}
      const user=await api.login(anonymous)
      connecting()
      if(inTeacher){
@@ -4618,6 +4652,21 @@ function launchOnline(){
    if(f.mask)return maskHands()
    if(f.error){
      sent=busy=false
+     if(f.retry&&cloud&&!inTeacher){
+       const code=location.hash.slice(1).toUpperCase(),cacheKey='qt.school.entered.'+code
+       const attempt=read(cacheKey)
+       sessionStorage.removeItem(cacheKey)
+       wire?.stop();wire=null;notice('')
+       chosenPet=attempt?.pet||null;autoName=null
+       showEntry()
+       $('classCode').value=code
+       $('classNick').value=attempt?.nick||''
+       connectHints()
+       $('entryError').textContent=f.error
+       if(f.error===aliasTaken){$('classNick').focus();$('classNick').select();$('classNick').parentElement.after($('entryError'))}
+       else $('entryError').scrollIntoView({block:'center'})
+       return
+     }
      if(f.denied)return finish(f.error)
      note(f.error);if(v)refresh();return
    }
@@ -4684,7 +4733,7 @@ function launchOnline(){
        entryBtn('qr','投影報到碼','glass')+entryBtn('end','下課','glass'))
      $('findName').value=query;$('filterRole').value=filter
    }
-   $('classStats').innerHTML=[['已報到',list.length+'/30'],['在線',online.length],['待命',total('wait')],['上桌',total('seat')],['觀戰',total('watch')],['離線',list.length-online.length]].map(([s,n])=>'<div><b>'+n+'</b><span>'+s+'</span></div>').join('')
+   $('classStats').innerHTML=[['已報到',list.length],['在線',online.length],['待命',total('wait')],['上桌',total('seat')],['觀戰',total('watch')],['離線',list.length-online.length],['匿名',list.filter(u=>u.pet).length+'/30']].map(([s,n])=>'<div><b>'+n+'</b><span>'+s+'</span></div>').join('')
    $('hintRow').innerHTML=mode==='choose'?'勾選 1–4 位同學，空位由電腦補齊。':'點待命同學即可派去觀戰，點觀戰同學可召回。'
    const filtered=list.filter(p=>(filter==='all'||(filter==='offline'?!p.online:p.online&&filter===p.role))&&(''+p.n+' '+p.nick+' '+(p.profile||'')).toLowerCase().includes(query.toLowerCase()))
    const rows=filtered.map(p=>{
@@ -4845,7 +4894,7 @@ function launchOnline(){
    if(t.id==='filterRole'){filter=t.value;dashboard()}
  })
  el.addEventListener('input',({target:t})=>{if(t.id==='classCode')connectHints()
-   if(t.id==='classNick')autoName=null
+   if(t.id==='classNick'){autoName=null;$('entryError').textContent='';}
    if(t.id==='findName'){query=t.value;dashboard()}})
  modal.addEventListener('close',()=>{document.body.classList.remove('projectQR');focusSeat=-1})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wire&&!isHost())send({op:'sync'})})
