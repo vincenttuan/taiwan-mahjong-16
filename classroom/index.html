@@ -4713,6 +4713,9 @@ function launchOnline(){
    }
    authBusy=true
    try{
+     // Stop watching first so releasing an anonymous preview cannot create a new
+     // reservation under the old identity while the Google popup is open.
+     stopHints?.();stopHints=null;watchCode=''
      if(!anonymous||api.auth.currentUser?.isAnonymous===false){preview?.stop();preview=null}
      const user=await api.login(anonymous)
      connecting()
