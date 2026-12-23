@@ -528,6 +528,22 @@ dialog::backdrop{background:#001f20aa;backdrop-filter:blur(3px)}
  #hand:not(.large){padding-block:12px 10px;row-gap:11px}
  #hand .chosen{transform:translateY(-7px)}
 }
+
+nav button.toSchool,#content .top .toSchool{flex:none;font-weight:700;background:#d5f3e3;color:#104b3e;border:1px solid #8ec9af;padding:8px 12px}
+#content .top .toSchool{margin-left:auto;font-size:1rem}
+@media(max-width:900px){
+ header:has(.toSchool) nav button:not(.toSchool) span{display:none}
+ nav button.toSchool,#content .top .toSchool{font-size:16px;padding:7px 9px}
+}
+@media(max-width:420px){
+ header:has(.toSchool) .logo{display:none}
+ header:has(.toSchool){gap:4px;padding:0}
+ header:has(.toSchool) nav button:not(.toSchool){padding:7px 6px}
+}
+@media(max-width:355px){
+ header:has(.toSchool) h1{display:none}
+ header:has(.toSchool) .logo{display:block}
+}
 </style>
 </head>
 <body>
@@ -1325,9 +1341,11 @@ function speak(e){
  const u=new SpeechSynthesisUtterance(e.text==='打出'||e.text==='摸打'?name(e.id):e.text)
  u.voice=voice;u.rate=1.4;speechSynthesis.cancel();speechSynthesis.speak(u)
 }
+const soloMode=typeof launchOnline!=='function'
+const schoolButton=()=>button('toSchool','學生登入','toSchool','title="儲存單機牌局並前往學生登入"')
 function nav(){
  $('nav').innerHTML=ib('sound',prefs.audio?'sound':'mute',prefs.audio?'音效開':'音效關')+ib('log','log','牌局紀錄')+
- ib('settings','gear','設定')+ib(original?'return':'new',original?'undo':'plus',original?'回原局':'開新桌','gold')
+ ib('settings','gear','設定')+ib(original?'return':'new',original?'undo':'plus',original?'回原局':'開新桌','gold')+schoolButton()
 }
 function melds(p){
  return '<span class="melds">'+p.melds.map(m=>'<span class="meld" title="'+actions[m.type]+'">'+
@@ -1522,19 +1540,35 @@ function renderCoach(){
 function render(){
  document.documentElement.style.fontSize=prefs.textSize+'px'
  nav();renderField();renderHand();renderCommands();renderCoach()
- $('save').textContent=original?'試打中，原局已保留':temporary?'暫存模式，請匯出紀錄':'●  已自動儲存於此瀏覽器'
+ $('save').textContent=original?'試打中，原局已保留':storageFailed?'暫存模式，請匯出紀錄':'●  已自動儲存於此瀏覽器'
 }
 function refresh(){
  report=!busy&&!v.result&&prefs.mode!==2?analyse(v):null
  render()
 }
-function snapshot(){return {version:RULES,state:(original||game).state,prefs,archive,drills,manual:original?[]:manual}}
+let leavingSolo=false,storageFailed=false
+const fallbackKey='qt16.practice.fallback.v1'
+function snapshot(){return {version:RULES,savedAt:Date.now(),state:(original||game).state,branch:original?game.state:null,prefs,archive,drills,manual}}
 async function save(){
- if(temporary)return
- try{await persist(snapshot())}catch{temporary=true;$('save').textContent='暫存模式，請匯出紀錄'}
+ const data=snapshot()
+ if(!temporary)try{await persist(data);return true}catch{temporary=true}
+ try{localStorage.setItem(fallbackKey,JSON.stringify(data));storageFailed=false;return true}
+ catch{storageFailed=true;$('save').textContent='暫存模式，請匯出紀錄';return false}
 }
+async function goToSchool(){
+ if(leavingSolo||!game?.state)return
+ leavingSolo=true
+ if(!await save()){
+   leavingSolo=false
+   openDialog('牌局無法儲存','<p>請確認瀏覽器允許儲存資料，且有足夠的可用空間。你可以留在這一局，稍後再試。</p>'+button('close','回到牌局','major wide'))
+   return
+ }
+ globalThis.speechSynthesis?.cancel()
+ location.assign(location.protocol==='file:'?'./classroom/index.html':'./classroom/')
+}
+window.addEventListener('pageshow',()=>{leavingSolo=false})
 function openDialog(title,body,locked=false){
- $('content').innerHTML='<div class="between top"><h2>'+title+'</h2>'+(locked?'':button('close',icon('close'),'','aria-label="關閉"'))+'</div>'+body
+ $('content').innerHTML='<div class="between top"><h2>'+title+'</h2>'+(soloMode?schoolButton():'')+(locked?'':button('close',icon('close'),'','aria-label="關閉"'))+'</div>'+body
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -1777,6 +1811,8 @@ function restoreSession(s){
  dismiss();refresh()
 }
 function handle(input){
+ if(leavingSolo)return
+ if(soloMode&&input==='toSchool')return goToSchool()
  const [op,arg]=input.split(':'),num=Number(arg)
  if(op==='close')return dismiss()
  if(op==='speed'){prefs.speed=(prefs.speed+1)%3;renderField();save();return}
@@ -1822,17 +1858,17 @@ function handle(input){
  case 'reviewAt':return reviewAt(num)
  case 'retry':return reviewAt(...arg.split('-').map(Number))
  case 'branch':original=game;restoreSession(game.branch(num));note('試打模式，原局與練習分保留');return
- case 'return':{const s=original;original=null;restoreSession(s);return showResult()}
+ case 'return':{const s=original;original=null;restoreSession(s);save();return showResult()}
  }
 }
 document.addEventListener('click',event=>{
- if(drawer&&!modal.open&&!event.target.closest('#coach,[data-do=drawer]')){drawer=false;renderCoach();return}
+ if(drawer&&!modal.open&&!event.target.closest('#coach,[data-do=drawer],[data-do=toSchool]')){drawer=false;renderCoach();return}
  const target=event.target.closest('button[data-do]')
  if(target&&!target.disabled)handle(target.dataset.do)
 })
 modal.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
 document.addEventListener('keydown',e=>{
- if(modal.open||busy||e.repeat||!v)return
+ if(leavingSolo||modal.open||busy||e.repeat||!v)return
  if(e.key==='Escape'){chosen=null;drawer=false;render()}
  if(e.key==='Enter'&&chosenAction()){e.preventDefault();act(chosenAction())}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
@@ -1844,9 +1880,14 @@ document.addEventListener('keydown',e=>{
 async function boot(){
  let data
  try{data=await openSave()}catch{temporary=true}
+ try{
+   const backup=JSON.parse(localStorage.getItem(fallbackKey))
+   if(backup?.version===RULES&&backup.state&&(!data||backup.savedAt>(data.savedAt||0)))data=backup
+ }catch{}
  if(data?.version===RULES&&data.state){
    Object.assign(prefs,data.prefs);archive=data.archive||[];manual=data.manual||[];drills=data.drills||[]
-   game=new LocalGameService(data.state);reply=game.resume();v=reply.view;refresh()
+   if(data.branch)original=new LocalGameService(data.state)
+   game=new LocalGameService(data.branch||data.state);reply=game.resume();v=reply.view;refresh()
  }else{
    game=new LocalGameService()
    await run('start',null,{length:'single',level:'easy'})
